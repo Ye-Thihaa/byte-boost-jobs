@@ -58,7 +58,7 @@ function Page() {
       <div className="grid gap-3">
         {(apps ?? []).length === 0 && <div className="rounded-md border border-border bg-card p-6 font-mono text-sm text-muted-foreground">// no applicants yet</div>}
         {(apps ?? []).map((a) => {
-          const cv = ("cv" in a ? a.cv : (a as { cvs: unknown }).cvs) as { full_name?: string; primary_role?: string; location?: string; years_experience?: number; tech_stack?: string[]; github_url?: string; portfolio_url?: string; linkedin_url?: string } | null;
+          const cv = a.cv as { full_name?: string; primary_role?: string; location?: string; years_experience?: number; tech_stack?: string[]; github_url?: string; portfolio_url?: string; linkedin_url?: string } | null;
           return (
             <div key={a.id} className="rounded-md border border-border bg-card p-4">
               <div className="grid gap-4 md:grid-cols-[1fr_260px]">
