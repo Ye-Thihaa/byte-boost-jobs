@@ -27,21 +27,14 @@ function Page() {
   const { data: apps } = useQuery({
     queryKey: ["applicants", id], enabled: ready,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("applications")
-        .select("*, cvs:cvs!inner(*)")
-        .eq("job_id", id);
-      // cvs join needs manual approach because applications.seeker_id -> auth.users, not cvs
-      if (error) {
-        // fallback: fetch apps + separate cvs
-        const { data: raw } = await supabase.from("applications").select("*").eq("job_id", id).order("created_at", { ascending: false });
-        if (!raw?.length) return [];
-        const ids = raw.map((a) => a.seeker_id);
-        const { data: cvs } = await supabase.from("cvs").select("*").in("user_id", ids);
-        const byUser = new Map((cvs ?? []).map((c) => [c.user_id, c]));
-        return raw.map((a) => ({ ...a, cv: byUser.get(a.seeker_id) ?? null }));
-      }
-      return data;
+      const { data: raw, error } = await supabase
+        .from("applications").select("*").eq("job_id", id).order("created_at", { ascending: false });
+      if (error) throw error;
+      if (!raw?.length) return [];
+      const ids = raw.map((a) => a.seeker_id);
+      const { data: cvs } = await supabase.from("cvs").select("*").in("user_id", ids);
+      const byUser = new Map((cvs ?? []).map((c) => [c.user_id, c]));
+      return raw.map((a) => ({ ...a, cv: byUser.get(a.seeker_id) ?? null }));
     },
   });
 
