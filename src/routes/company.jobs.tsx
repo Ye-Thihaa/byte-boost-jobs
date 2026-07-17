@@ -1,9 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useRequireRole } from "@/components/app-shell";
 import { toast } from "sonner";
-
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 export const Route = createFileRoute("/company/jobs")({ component: Page });
 
 function Page() {
@@ -87,6 +86,7 @@ function Page() {
           );
         })}
       </div>
+            <Outlet />
     </AppShell>
   );
 }

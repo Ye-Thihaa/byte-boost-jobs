@@ -3,6 +3,7 @@ import { type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession, useUserRole, type AppRole } from "@/lib/auth";
 import { Terminal, LogOut } from "lucide-react";
+import { useEffect } from "react";
 
 function NavLink({ to, children }: { to: string; children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -24,9 +25,9 @@ function NavLink({ to, children }: { to: string; children: ReactNode }) {
 export function AppShell({ children, role }: { children: ReactNode; role: AppRole }) {
   const router = useRouter();
   const { user } = useSession();
-  const signOut = async () => {
-    await supabase.auth.signOut();
-    router.navigate({ to: "/auth", replace: true });
+ const signOut = async () => {
+  await supabase.auth.signOut();
+  router.navigate({ to: "/auth", replace: true, search: { mode: "signin", role: "job_seeker" } });
   };
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -68,16 +69,23 @@ export function AppShell({ children, role }: { children: ReactNode; role: AppRol
     </div>
   );
 }
-
 export function useRequireRole(expected: AppRole) {
   const router = useRouter();
   const { user, loading } = useSession();
   const { data: role, isLoading: rl } = useUserRole(user);
-  if (loading || rl) return { ready: false, role: null as AppRole | null };
-  if (!user) { router.navigate({ to: "/auth" }); return { ready: false, role: null }; }
+
+  const ready = !loading && !rl && !!user && (!role || role === expected);
+
+  useEffect(() => {
+  if (loading || rl) return;
+  if (!user) {
+    router.navigate({ to: "/auth", search: { mode: "signin", role: "job_seeker" } });
+    return;
+  }
   if (role && role !== expected) {
     router.navigate({ to: role === "company" ? "/company/profile" : "/seeker/profile" });
-    return { ready: false, role };
   }
-  return { ready: true, role };
+}, [loading, rl, user, role, expected, router]);
+
+  return { ready, role: role ?? null };
 }

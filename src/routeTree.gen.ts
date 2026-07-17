@@ -18,7 +18,7 @@ import { Route as CompanyProfileRouteImport } from './routes/company.profile'
 import { Route as CompanyPostJobRouteImport } from './routes/company.post-job'
 import { Route as CompanyJobsRouteImport } from './routes/company.jobs'
 import { Route as CompanyFindRouteImport } from './routes/company.find'
-import { Route as CompanyJobsIdApplicantsRouteImport } from './routes/company.jobs.$id.applicants'
+import { Route as CompanyJobsIdApplicantsRouteImport } from './routes/company.jobs_.$id.applicants'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
@@ -66,16 +66,16 @@ const CompanyFindRoute = CompanyFindRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompanyJobsIdApplicantsRoute = CompanyJobsIdApplicantsRouteImport.update({
-  id: '/$id/applicants',
-  path: '/$id/applicants',
-  getParentRoute: () => CompanyJobsRoute,
+  id: '/company/jobs_/$id/applicants',
+  path: '/company/jobs/$id/applicants',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/company/find': typeof CompanyFindRoute
-  '/company/jobs': typeof CompanyJobsRouteWithChildren
+  '/company/jobs': typeof CompanyJobsRoute
   '/company/post-job': typeof CompanyPostJobRoute
   '/company/profile': typeof CompanyProfileRoute
   '/seeker/applications': typeof SeekerApplicationsRoute
@@ -87,7 +87,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/company/find': typeof CompanyFindRoute
-  '/company/jobs': typeof CompanyJobsRouteWithChildren
+  '/company/jobs': typeof CompanyJobsRoute
   '/company/post-job': typeof CompanyPostJobRoute
   '/company/profile': typeof CompanyProfileRoute
   '/seeker/applications': typeof SeekerApplicationsRoute
@@ -100,13 +100,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/company/find': typeof CompanyFindRoute
-  '/company/jobs': typeof CompanyJobsRouteWithChildren
+  '/company/jobs': typeof CompanyJobsRoute
   '/company/post-job': typeof CompanyPostJobRoute
   '/company/profile': typeof CompanyProfileRoute
   '/seeker/applications': typeof SeekerApplicationsRoute
   '/seeker/match': typeof SeekerMatchRoute
   '/seeker/profile': typeof SeekerProfileRoute
-  '/company/jobs/$id/applicants': typeof CompanyJobsIdApplicantsRoute
+  '/company/jobs_/$id/applicants': typeof CompanyJobsIdApplicantsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -144,19 +144,20 @@ export interface FileRouteTypes {
     | '/seeker/applications'
     | '/seeker/match'
     | '/seeker/profile'
-    | '/company/jobs/$id/applicants'
+    | '/company/jobs_/$id/applicants'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
   CompanyFindRoute: typeof CompanyFindRoute
-  CompanyJobsRoute: typeof CompanyJobsRouteWithChildren
+  CompanyJobsRoute: typeof CompanyJobsRoute
   CompanyPostJobRoute: typeof CompanyPostJobRoute
   CompanyProfileRoute: typeof CompanyProfileRoute
   SeekerApplicationsRoute: typeof SeekerApplicationsRoute
   SeekerMatchRoute: typeof SeekerMatchRoute
   SeekerProfileRoute: typeof SeekerProfileRoute
+  CompanyJobsIdApplicantsRoute: typeof CompanyJobsIdApplicantsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -224,39 +225,38 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CompanyFindRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/company/jobs/$id/applicants': {
-      id: '/company/jobs/$id/applicants'
-      path: '/$id/applicants'
+    '/company/jobs_/$id/applicants': {
+      id: '/company/jobs_/$id/applicants'
+      path: '/company/jobs/$id/applicants'
       fullPath: '/company/jobs/$id/applicants'
       preLoaderRoute: typeof CompanyJobsIdApplicantsRouteImport
-      parentRoute: typeof CompanyJobsRoute
+      parentRoute: typeof rootRouteImport
     }
   }
 }
-
-interface CompanyJobsRouteChildren {
-  CompanyJobsIdApplicantsRoute: typeof CompanyJobsIdApplicantsRoute
-}
-
-const CompanyJobsRouteChildren: CompanyJobsRouteChildren = {
-  CompanyJobsIdApplicantsRoute: CompanyJobsIdApplicantsRoute,
-}
-
-const CompanyJobsRouteWithChildren = CompanyJobsRoute._addFileChildren(
-  CompanyJobsRouteChildren,
-)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
   CompanyFindRoute: CompanyFindRoute,
-  CompanyJobsRoute: CompanyJobsRouteWithChildren,
+  CompanyJobsRoute: CompanyJobsRoute,
   CompanyPostJobRoute: CompanyPostJobRoute,
   CompanyProfileRoute: CompanyProfileRoute,
   SeekerApplicationsRoute: SeekerApplicationsRoute,
   SeekerMatchRoute: SeekerMatchRoute,
   SeekerProfileRoute: SeekerProfileRoute,
+  CompanyJobsIdApplicantsRoute: CompanyJobsIdApplicantsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

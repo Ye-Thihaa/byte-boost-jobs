@@ -6,11 +6,12 @@ import { SkillDiff } from "@/components/skill-diff";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
 
-export const Route = createFileRoute("/company/jobs/$id/applicants")({ component: Page });
+export const Route = createFileRoute("/company/jobs_/$id/applicants")({ component: Page });
 
 const STATUSES = ["applied", "viewed", "shortlisted", "rejected"] as const;
 
 function Page() {
+  console.log("APPLICANTS PAGE MOUNTED", Route.useParams().id);
   const { ready } = useRequireRole("company");
   const { id } = Route.useParams();
   const qc = useQueryClient();
