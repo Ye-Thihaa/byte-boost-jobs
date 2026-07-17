@@ -28,6 +28,8 @@ const empty: CVForm = {
 function Page() {
   const { ready } = useRequireRole("job_seeker");
   const qc = useQueryClient();
+  const [verifying, setVerifying] = useState(false);
+
   const { data: cv, isLoading } = useQuery({
     queryKey: ["my-cv"],
     enabled: ready,
@@ -86,6 +88,27 @@ function Page() {
       // change any of the CV content that feeds normalized_data/embedding
       // (skills, seniority, years_experience, summary), so a re-embed would
       // just waste a Claude + Gemini call for no benefit.
+    }
+  };
+
+  // Explicit, user-triggered request to run the GitHub skill verification
+  // agent. Separate from save() on purpose: verification calls the GitHub
+  // API + Claude for project review, so it shouldn't silently re-fire on
+  // every unrelated CV save — only when the person actually asks for it.
+  const requestVerification = async () => {
+    if (!form.github_url.trim()) return;
+    setVerifying(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const { error } = await supabase
+        .from("verification_requests" as any)
+        .insert({ candidate_id: u.user!.id });
+      if (error) throw error;
+      toast.success("Verification requested — check back in a moment for results.");
+    } catch (err: any) {
+      toast.error(err.message ?? "Failed to request verification");
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -187,7 +210,19 @@ function Page() {
           <Section title="links">
             <Grid>
               <Field label="portfolio_url"><Input value={form.portfolio_url} onChange={(v) => setForm({ ...form, portfolio_url: v })} placeholder="https://" /></Field>
-              <Field label="github_url"><Input value={form.github_url} onChange={(v) => setForm({ ...form, github_url: v })} placeholder="https://github.com/..." /></Field>
+              <Field label="github_url">
+                <div className="flex gap-2">
+                  <Input value={form.github_url} onChange={(v) => setForm({ ...form, github_url: v })} placeholder="https://github.com/..." />
+                  <button
+                    type="button"
+                    onClick={requestVerification}
+                    disabled={!form.github_url.trim() || verifying}
+                    className="whitespace-nowrap rounded-sm border border-[color:var(--link)] px-2 py-1.5 font-mono text-xs text-[color:var(--link)] hover:bg-[color:var(--link)]/10 disabled:opacity-40"
+                  >
+                    {verifying ? "verifying..." : "$ verify"}
+                  </button>
+                </div>
+              </Field>
               <Field label="linkedin_url"><Input value={form.linkedin_url} onChange={(v) => setForm({ ...form, linkedin_url: v })} placeholder="https://linkedin.com/in/..." /></Field>
             </Grid>
           </Section>
