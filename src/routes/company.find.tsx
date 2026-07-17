@@ -61,6 +61,30 @@ function Page() {
     },
   });
 
+  // GitHub verification status for every candidate currently shown in the match list.
+  // Deduped to the most recent skill_comparison row per (candidate, skill), since
+  // re-running verification leaves older rows behind otherwise.
+  const candidateIds = (matches ?? []).map((c: any) => c.user_id);
+  const { data: verificationRows } = useQuery({
+    queryKey: ["find-verification", selectedJobId, candidateIds.join(",")],
+    enabled: ready && candidateIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("skill_comparison" as any)
+        .select("*")
+        .in("candidate_id", candidateIds)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      const seen = new Set<string>();
+      return ((data as any[]) ?? []).filter((r) => {
+        const key = `${r.candidate_id}:${r.skill}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    },
+  });
+
   const handleNotAFit = async (candidateUserId: string) => {
     if (!selectedJobId) return;
     setRejectingId(candidateUserId);
@@ -131,50 +155,66 @@ function Page() {
       {matching && <div className="font-mono text-sm text-muted-foreground">// computing matches...</div>}
 
       <div className="grid gap-3">
-        {ranked.map((c: any) => (
-          <div key={c.user_id} className="rounded-md border border-border bg-card p-4">
-            <div className="grid gap-4 md:grid-cols-[1fr_260px]">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-base font-semibold">{c.full_name}</span>
-                  <span className="rounded-sm bg-[color:var(--success)]/20 px-1.5 py-0.5 font-mono text-[10px] text-[color:var(--success)]">
-                    AI match: {c.combined}%
-                  </span>
-                </div>
-                <div className="mt-1 font-mono text-xs text-muted-foreground">
-                  {c.years_experience}y experience
-                </div>
+        {ranked.map((c: any) => {
+          const candidateVerification = (verificationRows ?? []).filter((v: any) => v.candidate_id === c.user_id);
+          const hasVerification = candidateVerification.length > 0;
+          const verifiedCount = candidateVerification.filter((v: any) => v.status === "verified").length;
+          const unsupportedCount = candidateVerification.filter((v: any) => v.status === "unsupported_claim").length;
 
-                <div className="mt-2 flex flex-wrap gap-2 font-mono text-[10px] text-muted-foreground">
-                  {c.email && (
-                    <a href={`mailto:${c.email}?subject=Interested in connecting`}
-                       className="text-[color:var(--link)] hover:underline">contact via email↗</a>
-                  )}
-                  {c.github_url && (
-                    <a href={c.github_url} target="_blank" rel="noreferrer" className="text-[color:var(--link)] hover:underline">github↗</a>
-                  )}
-                  {c.portfolio_url && (
-                    <a href={c.portfolio_url} target="_blank" rel="noreferrer" className="text-[color:var(--link)] hover:underline">portfolio↗</a>
-                  )}
-                  {c.linkedin_url && (
-                    <a href={c.linkedin_url} target="_blank" rel="noreferrer" className="text-[color:var(--link)] hover:underline">linkedin↗</a>
-                  )}
-                </div>
+          return (
+            <div key={c.user_id} className="rounded-md border border-border bg-card p-4">
+              <div className="grid gap-4 md:grid-cols-[1fr_260px]">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-base font-semibold">{c.full_name}</span>
+                    <span className="rounded-sm bg-[color:var(--success)]/20 px-1.5 py-0.5 font-mono text-[10px] text-[color:var(--success)]">
+                      AI match: {c.combined}%
+                    </span>
+                    {hasVerification ? (
+                      <span className="rounded-sm bg-[color:var(--link)]/15 px-1.5 py-0.5 font-mono text-[10px] text-[color:var(--link)]">
+                        ✓ {verifiedCount} verified{unsupportedCount > 0 ? `, ${unsupportedCount} unconfirmed` : ""}
+                      </span>
+                    ) : (
+                      <span className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        github unverified
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 font-mono text-xs text-muted-foreground">
+                    {c.years_experience}y experience
+                  </div>
 
-                <button
-                  onClick={() => handleNotAFit(c.user_id)}
-                  disabled={rejectingId === c.user_id}
-                  className="mt-3 rounded-sm border border-destructive/50 px-2 py-1 font-mono text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50"
-                >
-                  {rejectingId === c.user_id ? "recording..." : "not a fit"}
-                </button>
-              </div>
-              <div className="rounded-sm border border-border bg-background p-3">
-                <SkillDiff candidate={c.tech_stack ?? []} required={selectedJob?.tech_stack ?? []} />
+                  <div className="mt-2 flex flex-wrap gap-2 font-mono text-[10px] text-muted-foreground">
+                    {c.email && (
+                      <a href={`mailto:${c.email}?subject=Interested in connecting`}
+                         className="text-[color:var(--link)] hover:underline">contact via email↗</a>
+                    )}
+                    {c.github_url && (
+                      <a href={c.github_url} target="_blank" rel="noreferrer" className="text-[color:var(--link)] hover:underline">github↗</a>
+                    )}
+                    {c.portfolio_url && (
+                      <a href={c.portfolio_url} target="_blank" rel="noreferrer" className="text-[color:var(--link)] hover:underline">portfolio↗</a>
+                    )}
+                    {c.linkedin_url && (
+                      <a href={c.linkedin_url} target="_blank" rel="noreferrer" className="text-[color:var(--link)] hover:underline">linkedin↗</a>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={() => handleNotAFit(c.user_id)}
+                    disabled={rejectingId === c.user_id}
+                    className="mt-3 rounded-sm border border-destructive/50 px-2 py-1 font-mono text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                  >
+                    {rejectingId === c.user_id ? "recording..." : "not a fit"}
+                  </button>
+                </div>
+                <div className="rounded-sm border border-border bg-background p-3">
+                  <SkillDiff candidate={c.tech_stack ?? []} required={selectedJob?.tech_stack ?? []} />
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </AppShell>
   );

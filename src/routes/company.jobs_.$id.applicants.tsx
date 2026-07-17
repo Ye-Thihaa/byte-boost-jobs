@@ -4,14 +4,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useRequireRole } from "@/components/app-shell";
 import { SkillDiff } from "@/components/skill-diff";
 import { toast } from "sonner";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/company/jobs_/$id/applicants")({ component: Page });
 
 const STATUSES = ["applied", "viewed", "shortlisted", "rejected"] as const;
 
 function Page() {
-  console.log("APPLICANTS PAGE MOUNTED", Route.useParams().id);
   const { ready } = useRequireRole("company");
   const { id } = Route.useParams();
   const qc = useQueryClient();
@@ -39,6 +38,25 @@ function Page() {
     },
   });
 
+  // GitHub verification data for all applicants at once, keyed by candidate_id
+  const seekerIds = (apps ?? []).map((a) => a.seeker_id);
+  const { data: verification } = useQuery({
+    queryKey: ["applicant-verification", id, seekerIds.join(",")],
+    enabled: ready && seekerIds.length > 0,
+    queryFn: async () => {
+      const [skillsRes, comparisonRes, reviewsRes] = await Promise.all([
+        supabase.from("github_skills" as any).select("*").in("candidate_id", seekerIds),
+        supabase.from("skill_comparison" as any).select("*").in("candidate_id", seekerIds),
+        supabase.from("project_reviews" as any).select("*").in("candidate_id", seekerIds),
+      ]);
+      return {
+        skills: (skillsRes.data as any[]) ?? [],
+        comparison: (comparisonRes.data as any[]) ?? [],
+        reviews: (reviewsRes.data as any[]) ?? [],
+      };
+    },
+  });
+
   const setStatus = async (appId: string, status: string) => {
     const { error } = await supabase.from("applications").update({ status: status as typeof STATUSES[number] }).eq("id", appId);
     if (error) return toast.error(error.message);
@@ -60,6 +78,14 @@ function Page() {
         {(apps ?? []).length === 0 && <div className="rounded-md border border-border bg-card p-6 font-mono text-sm text-muted-foreground">// no applicants yet</div>}
         {(apps ?? []).map((a) => {
           const cv = a.cv as { full_name?: string; primary_role?: string; location?: string; years_experience?: number; tech_stack?: string[]; github_url?: string; portfolio_url?: string; linkedin_url?: string } | null;
+
+          const comparison = (verification?.comparison ?? []).filter((c: any) => c.candidate_id === a.seeker_id);
+          const verified = comparison.filter((c: any) => c.status === "verified").map((c: any) => c.skill);
+          const unsupported = comparison.filter((c: any) => c.status === "unsupported_claim").map((c: any) => c.skill);
+          const additional = comparison.filter((c: any) => c.status === "additional_skill").map((c: any) => c.skill);
+          const reviews = (verification?.reviews ?? []).filter((r: any) => r.candidate_id === a.seeker_id);
+          const hasVerification = comparison.length > 0 || reviews.length > 0;
+
           return (
             <div key={a.id} className="rounded-md border border-border bg-card p-4">
               <div className="grid gap-4 md:grid-cols-[1fr_260px]">
@@ -73,6 +99,38 @@ function Page() {
                     {cv?.portfolio_url && <a href={cv.portfolio_url} target="_blank" rel="noreferrer" className="text-[color:var(--link)] hover:underline">portfolio↗</a>}
                     {cv?.linkedin_url && <a href={cv.linkedin_url} target="_blank" rel="noreferrer" className="text-[color:var(--link)] hover:underline">linkedin↗</a>}
                   </div>
+
+                  {hasVerification ? (
+  <div className="mt-3 rounded-sm border border-[color:var(--success)]/30 bg-[color:var(--success)]/5 p-3">
+    <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] text-[color:var(--success)]">
+      <ShieldCheck className="h-3 w-3" /> GitHub-verified
+    </div>
+    <div className="space-y-1 font-mono text-[10px]">
+      {verified.map((s: string) => (
+        <div key={"v" + s} className="text-[color:var(--success)]">✓ {s} — confirmed via public repos</div>
+      ))}
+      {unsupported.map((s: string) => (
+        <div key={"u" + s} className="text-destructive">✗ {s} — claimed but no GitHub evidence found</div>
+      ))}
+    </div>
+    {reviews.length > 0 && (
+      <div className="mt-2 space-y-1 border-t border-border/60 pt-2">
+        {reviews.slice(0, 2).map((r: any) => (
+          <div key={r.repository} className="font-mono text-[10px] text-muted-foreground">
+            <span className="text-foreground">{r.repository}</span>: arch {r.architecture_score}/5 · quality {r.code_quality_score}/5 · practices {r.engineering_score}/5 — {r.summary}
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+) : (
+  <div className="mt-3 rounded-sm border border-border bg-background p-3">
+    <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+      <ShieldCheck className="h-3 w-3 opacity-40" /> GitHub not verified yet
+    </div>
+  </div>
+)}
+
                   <div className="mt-3 flex items-center gap-2 font-mono text-xs">
                     <span className="text-muted-foreground">status:</span>
                     <select value={a.status} onChange={(e) => setStatus(a.id, e.target.value)}
