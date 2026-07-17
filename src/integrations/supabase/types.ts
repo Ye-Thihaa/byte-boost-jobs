@@ -14,6 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_nudges: {
+        Row: {
+          application_id: string
+          company_message: string | null
+          created_at: string
+          id: string
+          reasoning: string | null
+          seeker_message: string | null
+          seen: boolean
+          target: string
+        }
+        Insert: {
+          application_id: string
+          company_message?: string | null
+          created_at?: string
+          id?: string
+          reasoning?: string | null
+          seeker_message?: string | null
+          seen?: boolean
+          target: string
+        }
+        Update: {
+          application_id?: string
+          company_message?: string | null
+          created_at?: string
+          id?: string
+          reasoning?: string | null
+          seeker_message?: string | null
+          seen?: boolean
+          target?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_nudges_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       applications: {
         Row: {
           created_at: string
@@ -87,11 +128,13 @@ export type Database = {
           available_for_work: boolean
           created_at: string
           education: Json
+          embedding: string | null
           full_name: string
           github_url: string | null
           id: string
           linkedin_url: string | null
           location: string | null
+          normalized_data: Json | null
           portfolio_url: string | null
           primary_role: string | null
           tech_stack: string[]
@@ -104,11 +147,13 @@ export type Database = {
           available_for_work?: boolean
           created_at?: string
           education?: Json
+          embedding?: string | null
           full_name: string
           github_url?: string | null
           id?: string
           linkedin_url?: string | null
           location?: string | null
+          normalized_data?: Json | null
           portfolio_url?: string | null
           primary_role?: string | null
           tech_stack?: string[]
@@ -121,11 +166,13 @@ export type Database = {
           available_for_work?: boolean
           created_at?: string
           education?: Json
+          embedding?: string | null
           full_name?: string
           github_url?: string | null
           id?: string
           linkedin_url?: string | null
           location?: string | null
+          normalized_data?: Json | null
           portfolio_url?: string | null
           primary_role?: string | null
           tech_stack?: string[]
@@ -141,8 +188,10 @@ export type Database = {
           company_id: string
           created_at: string
           description: string
+          embedding: string | null
           id: string
           location: string | null
+          normalized_data: Json | null
           posted_by: string
           salary_max: number | null
           salary_min: number | null
@@ -157,8 +206,10 @@ export type Database = {
           company_id: string
           created_at?: string
           description: string
+          embedding?: string | null
           id?: string
           location?: string | null
+          normalized_data?: Json | null
           posted_by: string
           salary_max?: number | null
           salary_min?: number | null
@@ -173,8 +224,10 @@ export type Database = {
           company_id?: string
           created_at?: string
           description?: string
+          embedding?: string | null
           id?: string
           location?: string | null
+          normalized_data?: Json | null
           posted_by?: string
           salary_max?: number | null
           salary_min?: number | null
@@ -251,6 +304,28 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      match_cvs: {
+        Args: { match_count?: number; query_embedding: string }
+        Returns: {
+          full_name: string
+          normalized_data: Json
+          similarity: number
+          tech_stack: string[]
+          user_id: string
+          years_experience: number
+        }[]
+      }
+      match_jobs: {
+        Args: { match_count?: number; query_embedding: string }
+        Returns: {
+          id: string
+          normalized_data: Json
+          seniority: Database["public"]["Enums"]["seniority_level"]
+          similarity: number
+          tech_stack: string[]
+          title: string
+        }[]
       }
     }
     Enums: {
