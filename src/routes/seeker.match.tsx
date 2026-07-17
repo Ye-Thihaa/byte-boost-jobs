@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useRequireRole } from "@/components/app-shell";
 import { SkillDiff } from "@/components/skill-diff";
+import { combinedMatchScore } from "@/lib/matching";
 
 export const Route = createFileRoute("/seeker/match")({ component: Page });
 
@@ -38,11 +39,18 @@ function Page() {
 
   if (!ready) return null;
 
+  const ranked = (matches ?? [])
+    .map((job: any) => ({
+      ...job,
+      combined: combinedMatchScore(job.similarity, cv?.tech_stack ?? [], job.tech_stack ?? []),
+    }))
+    .sort((a: any, b: any) => b.combined - a.combined);
+
   return (
     <AppShell role="job_seeker">
       <h1 className="mb-1 font-mono text-lg font-semibold">~/match</h1>
       <p className="mb-6 font-mono text-xs text-muted-foreground">
-        // ranked by semantic similarity to your CV
+        // ranked by AI similarity + skill overlap
       </p>
 
       {!cv && (
@@ -60,14 +68,14 @@ function Page() {
       {matching && <div className="font-mono text-sm text-muted-foreground">// computing matches...</div>}
 
       <div className="grid gap-3">
-        {(matches ?? []).map((job: any) => (
+        {ranked.map((job: any) => (
           <div key={job.id} className="rounded-md border border-border bg-card p-4">
             <div className="grid gap-4 md:grid-cols-[1fr_260px]">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-base font-semibold">{job.title}</span>
                   <span className="rounded-sm bg-[color:var(--success)]/20 px-1.5 py-0.5 font-mono text-[10px] text-[color:var(--success)]">
-                    {Math.round(job.similarity * 100)}% match
+                    AI match: {job.combined}%
                   </span>
                 </div>
                 <div className="mt-1 font-mono text-xs text-muted-foreground">

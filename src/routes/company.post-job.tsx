@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useRequireRole } from "@/components/app-shell";
 import { TagInput } from "@/components/tag-input";
 import { toast } from "sonner";
+import { triggerEmbed } from "@/lib/trigger-embed";
 
 export const Route = createFileRoute("/company/post-job")({ component: Page });
 
@@ -34,15 +35,31 @@ function Page() {
   const submit = async () => {
     if (!company) return toast.error("create your company profile first");
     const { data: u } = await supabase.auth.getUser();
-    const { error } = await supabase.from("jobs").insert({
-      company_id: company.id, posted_by: u.user!.id,
-      title: form.title, location: form.location, work_mode: form.work_mode,
-      seniority: form.seniority, tech_stack: form.tech_stack, description: form.description,
-      salary_min: form.salary_min ? parseInt(form.salary_min) : null,
-      salary_max: form.salary_max ? parseInt(form.salary_max) : null,
-    });
+
+    // .select().single() so we get the new row's id back — needed to
+    // trigger normalize+embed below, same pattern as seeker/profile.tsx.
+    const { data, error } = await supabase
+      .from("jobs")
+      .insert({
+        company_id: company.id, posted_by: u.user!.id,
+        title: form.title, location: form.location, work_mode: form.work_mode,
+        seniority: form.seniority, tech_stack: form.tech_stack, description: form.description,
+        salary_min: form.salary_min ? parseInt(form.salary_min) : null,
+        salary_max: form.salary_max ? parseInt(form.salary_max) : null,
+      })
+      .select()
+      .single();
+
     if (error) return toast.error(error.message);
+
     toast.success("job posted");
+
+    // Fire-and-forget: normalize + embed the new job so it's matchable via
+    // match_cvs/match_jobs. Not awaited — shouldn't delay navigation.
+    if (data?.id) {
+      triggerEmbed("jobs", data.id);
+    }
+
     navigate({ to: "/company/jobs" });
   };
   if (!ready) return null;
