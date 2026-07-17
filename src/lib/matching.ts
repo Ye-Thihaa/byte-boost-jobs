@@ -20,12 +20,23 @@ export function matchSkills(candidate: string[], required: string[]): MatchResul
   }
   const extra = [...cand].filter((c) => !req.includes(c));
   const base = req.length === 0 ? 50 : (matched.length / req.length) * 100;
-  // Small bonus for adjacent extras, capped
-  const bonus = Math.min(10, extra.length * 1.5);
+  // Only reward extra/adjacent skills if there's at least some real overlap —
+  // otherwise "has unrelated skills" shouldn't count as any kind of fit.
+  const bonus = matched.length > 0 ? Math.min(10, extra.length * 1.5) : 0;
   const score = Math.min(100, Math.round(base * 0.9 + bonus));
   return { score, matched, missing, extra };
 }
-
+export function combinedMatchScore(
+  similarity: number,
+  candidateSkills: string[],
+  requiredSkills: string[]
+): number {
+  const { score: skillScore } = matchSkills(candidateSkills, requiredSkills); // 0-100
+  // Skill overlap is concrete ground truth; semantic similarity adds nuance
+  // (adjacent skills, seniority framing) but shouldn't override a hard mismatch.
+  const combined = similarity * 100 * 0.35 + skillScore * 0.65;
+  return Math.round(Math.min(100, combined));
+}
 export function scoreColor(score: number): string {
   if (score >= 75) return "var(--success)";
   if (score >= 50) return "var(--link)";

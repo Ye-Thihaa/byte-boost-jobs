@@ -7,6 +7,7 @@ import { TagInput } from "@/components/tag-input";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
+import { triggerEmbed } from "@/lib/trigger-embed";
 
 export const Route = createFileRoute("/seeker/profile")({ component: Page });
 
@@ -53,10 +54,27 @@ function Page() {
   const save = async () => {
     const { data: u } = await supabase.auth.getUser();
     const payload = { ...form, user_id: u.user!.id };
-    const { error } = await supabase.from("cvs").upsert(payload, { onConflict: "user_id" });
+
+    // .select().single() so we get the row's id back, whether this was an
+    // insert (new CV) or an update (upsert on user_id conflict) — we need
+    // the id to trigger re-embedding below.
+    const { data, error } = await supabase
+      .from("cvs")
+      .upsert(payload, { onConflict: "user_id" })
+      .select()
+      .single();
+
     if (error) return toast.error(error.message);
+
     toast.success("CV saved");
     qc.invalidateQueries({ queryKey: ["my-cv"] });
+
+    // Fire-and-forget: re-normalize + re-embed since the CV content changed.
+    // Deliberately NOT awaited — embedding takes a few seconds (Claude +
+    // Gemini round trip) and shouldn't hold up the save confirmation.
+    if (data?.id) {
+      triggerEmbed("cvs", data.id);
+    }
   };
 
   const toggleAvailable = async (v: boolean) => {
@@ -64,6 +82,10 @@ function Page() {
     if (cv) {
       const { error } = await supabase.from("cvs").update({ available_for_work: v }).eq("id", cv.id);
       if (error) toast.error(error.message);
+      // Not re-embedding here on purpose: toggling availability doesn't
+      // change any of the CV content that feeds normalized_data/embedding
+      // (skills, seniority, years_experience, summary), so a re-embed would
+      // just waste a Claude + Gemini call for no benefit.
     }
   };
 
