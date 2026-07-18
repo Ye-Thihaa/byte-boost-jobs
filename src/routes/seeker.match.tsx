@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useRequireRole } from "@/components/app-shell";
 import { SkillDiff } from "@/components/skill-diff";
@@ -9,6 +11,8 @@ export const Route = createFileRoute("/seeker/match")({ component: Page });
 
 function Page() {
   const { ready } = useRequireRole("job_seeker");
+  const qc = useQueryClient();
+  const [applyingId, setApplyingId] = useState<string | null>(null);
 
   const { data: cv } = useQuery({
     queryKey: ["my-cv"], enabled: ready,
@@ -36,6 +40,46 @@ function Page() {
       return data;
     },
   });
+
+  // Track which of these jobs the seeker has already applied to, so the button
+  // can show "applied" instead of re-triggering an insert.
+  const { data: appliedJobIds } = useQuery({
+    queryKey: ["my-applied-job-ids"], enabled: ready,
+    queryFn: async () => {
+      const { data: u } = await supabase.auth.getUser();
+      const { data, error } = await supabase
+        .from("applications")
+        .select("job_id")
+        .eq("seeker_id", u.user!.id);
+      if (error) throw error;
+      return new Set((data ?? []).map((a) => a.job_id));
+    },
+  });
+
+  const handleApply = async (jobId: string) => {
+    setApplyingId(jobId);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const { error } = await supabase.from("applications").insert({
+        job_id: jobId,
+        seeker_id: u.user!.id,
+        status: "applied",
+      });
+      if (error) {
+        // Unique constraint (job_id, seeker_id) — already applied, not a real error
+        if (error.code === "23505") {
+          toast.info("You've already applied to this job.");
+        } else {
+          toast.error(error.message);
+        }
+      } else {
+        toast.success("Application submitted!");
+        qc.invalidateQueries({ queryKey: ["my-applied-job-ids"] });
+      }
+    } finally {
+      setApplyingId(null);
+    }
+  };
 
   if (!ready) return null;
 
@@ -68,26 +112,40 @@ function Page() {
       {matching && <div className="font-mono text-sm text-muted-foreground">// computing matches...</div>}
 
       <div className="grid gap-3">
-        {ranked.map((job: any) => (
-          <div key={job.id} className="rounded-md border border-border bg-card p-4">
-            <div className="grid gap-4 md:grid-cols-[1fr_260px]">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-base font-semibold">{job.title}</span>
-                  <span className="rounded-sm bg-[color:var(--success)]/20 px-1.5 py-0.5 font-mono text-[10px] text-[color:var(--success)]">
-                    AI match: {job.combined}%
-                  </span>
+        {ranked.map((job: any) => {
+          const alreadyApplied = appliedJobIds?.has(job.id);
+          return (
+            <div key={job.id} className="rounded-md border border-border bg-card p-4">
+              <div className="grid gap-4 md:grid-cols-[1fr_260px]">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-base font-semibold">{job.title}</span>
+                    <span className="rounded-sm bg-[color:var(--success)]/20 px-1.5 py-0.5 font-mono text-[10px] text-[color:var(--success)]">
+                      AI match: {job.combined}%
+                    </span>
+                  </div>
+                  <div className="mt-1 font-mono text-xs text-muted-foreground">
+                    {job.seniority} · {(job.tech_stack ?? []).length} skills required
+                  </div>
+                  <button
+                    onClick={() => handleApply(job.id)}
+                    disabled={alreadyApplied || applyingId === job.id}
+                    className={`mt-3 rounded-sm border px-3 py-1.5 font-mono text-xs disabled:opacity-50 ${
+                      alreadyApplied
+                        ? "border-border text-muted-foreground"
+                        : "border-[color:var(--success)] text-[color:var(--success)] hover:bg-[color:var(--success)]/10"
+                    }`}
+                  >
+                    {alreadyApplied ? "✓ applied" : applyingId === job.id ? "applying..." : "$ apply"}
+                  </button>
                 </div>
-                <div className="mt-1 font-mono text-xs text-muted-foreground">
-                  {job.seniority} · {(job.tech_stack ?? []).length} skills required
+                <div className="rounded-sm border border-border bg-background p-3">
+                  <SkillDiff candidate={cv?.tech_stack ?? []} required={job.tech_stack ?? []} />
                 </div>
-              </div>
-              <div className="rounded-sm border border-border bg-background p-3">
-                <SkillDiff candidate={cv?.tech_stack ?? []} required={job.tech_stack ?? []} />
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </AppShell>
   );
