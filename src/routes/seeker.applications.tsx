@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useRequireRole } from "@/components/app-shell";
-import { Building2, MapPin, Calendar, MessageSquare } from "lucide-react";
+import { Building2, MapPin, Calendar, MessageSquare, Video } from "lucide-react";
 
 export const Route = createFileRoute("/seeker/applications")({ component: Page });
 
@@ -11,6 +11,7 @@ const statusStyles: Record<string, string> = {
   applied: "bg-secondary text-muted-foreground",
   viewed: "bg-[color:var(--link)]/15 text-[color:var(--link)]",
   shortlisted: "bg-[color:var(--success)]/15 text-[color:var(--success)]",
+  interview_scheduled: "bg-[color:var(--link)]/15 text-[color:var(--link)]",
   rejected: "bg-destructive/15 text-destructive",
 };
 
@@ -45,6 +46,25 @@ function Page() {
     },
   });
 
+  // Confirmed interview details (date/time + meet link), same pattern as
+  // the nudge query above — matched to each application by application_id.
+  const { data: interviewProposals, error: proposalsError } = useQuery({
+    queryKey: ["my-interview-proposals", applications?.map((a) => a.id)],
+    enabled: ready && !!applications?.length,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("interview_proposals" as any)
+        .select("*")
+        .in("application_id", applications!.map((a) => a.id));
+      if (error) throw error;
+      return (data as any[]) ?? [];
+    },
+  });
+
+  useEffect(() => {
+    if (proposalsError) console.error("interview proposals error:", proposalsError);
+  }, [proposalsError]);
+
   useEffect(() => {
     if (!nudges?.length) return;
     const unseenIds = nudges.filter((n) => !n.seen).map((n) => n.id);
@@ -76,6 +96,7 @@ function Page() {
           {list.map((a) => {
             const j = a.jobs as { title: string; location: string | null; work_mode: string; companies: { name: string } | null } | null;
             const nudge = nudges?.find((n) => n.application_id === a.id);
+            const proposal = interviewProposals?.find((p: any) => p.application_id === a.id);
             return (
               <div key={a.id} className="rounded-xl border border-border bg-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -94,9 +115,36 @@ function Page() {
                     </div>
                   </div>
                   <span className={`flex-shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wide ${statusStyles[a.status] ?? "bg-secondary text-muted-foreground"}`}>
-                    {a.status}
+                    {a.status.replace("_", " ")}
                   </span>
                 </div>
+
+                {proposal && (
+                  <div className="mt-3 rounded-lg border border-[color:var(--link)]/30 bg-[color:var(--link)]/10 p-3">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                      {proposal.confirmed_time && (
+                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Calendar className="h-3.5 w-3.5 flex-shrink-0 text-[color:var(--link)]" />
+                          {new Date(proposal.confirmed_time).toLocaleString(undefined, {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}
+                        </span>
+                      )}
+                      {proposal.meet_link && (
+                        <a
+                          href={proposal.meet_link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--link)] underline underline-offset-2"
+                        >
+                          <Video className="h-3.5 w-3.5 flex-shrink-0" />
+                          join meeting
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {nudge && (
                   <div className="mt-3 flex items-start gap-2 rounded-lg border border-[color:var(--link)]/30 bg-[color:var(--link)]/10 p-3">
