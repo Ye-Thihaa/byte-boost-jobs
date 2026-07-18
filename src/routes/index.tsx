@@ -2,35 +2,45 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
+  ArrowUpRight,
   Zap,
   ShieldCheck,
   Target,
   GitBranch,
-  Bell,
   RefreshCw,
   Send,
-  Users,
   Building2,
-  FileText,
   Menu,
   X,
-  ChevronDown,
   Laptop,
-  CalendarCheck,
   BadgeCheck,
   Sparkles,
-  Plus,
+  Quote,
+  Play,
+  Star,
+  Mail,
+  Clock,
+  Globe,
+  Headphones,
+  Cpu,
+  Radar,
+  Wifi,
+  Filter,
+  Layers,
+  Github,
+  Linkedin,
+  Twitter,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   component: Landing,
 });
 
-// ── Scroll-triggered fade-in ──
 function useInView<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [inView, setInView] = useState(false);
-
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -46,7 +56,6 @@ function useInView<T extends HTMLElement>() {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-
   return { ref, inView };
 }
 
@@ -56,9 +65,7 @@ function Reveal({ children, delay = 0, className = "" }: { children: React.React
     <div
       ref={ref}
       style={{ transitionDelay: `${delay}ms` }}
-      className={`transition-all duration-700 ease-out ${
-        inView ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
-      } ${className}`}
+      className={`transition-all duration-700 ease-out ${inView ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"} ${className}`}
     >
       {children}
     </div>
@@ -66,667 +73,814 @@ function Reveal({ children, delay = 0, className = "" }: { children: React.React
 }
 
 function Logo({ className = "h-4 w-4" }: { className?: string }) {
+  const tentacles = [
+    { x: 6.5, d: "M6.5 13 C 5 16, 4 17, 5 21", delay: "0s" },
+    { x: 9, d: "M9 14.5 C 8 18, 7.5 19, 8.5 22.5", delay: "0.15s" },
+    { x: 12, d: "M12 15 C 12 19, 12 20, 12 23", delay: "0.3s" },
+    { x: 15, d: "M15 14.5 C 16 18, 16.5 19, 15.5 22.5", delay: "0.15s" },
+    { x: 17.5, d: "M17.5 13 C 19 16, 20 17, 19 21", delay: "0s" },
+  ];
+
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className}>
-      <path
-        d="M2 12h3.5l1.8-6 3.4 12 2.2-9 1.6 3h3.5l1.6-2.5 2.4 2.5H22"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      {/* head */}
+      <ellipse cx="12" cy="10" rx="6.2" ry="5.4" fill="currentColor" />
+      {/* eyes */}
+      <circle cx="9.6" cy="9" r="1" fill="var(--background)" />
+      <circle cx="14.4" cy="9" r="1" fill="var(--background)" />
+
+      {/* tentacles */}
+      {tentacles.map((t, i) => (
+        <path key={i} d={t.d} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none">
+          <animateTransform
+            attributeName="transform"
+            type="rotate"
+            values={`-8 ${t.x} 13; 8 ${t.x} 13; -8 ${t.x} 13`}
+            dur="1.8s"
+            begin={t.delay}
+            repeatCount="indefinite"
+          />
+        </path>
+      ))}
     </svg>
   );
 }
 
-// Polar coordinate helper for radial layouts
-function polarStyle(angleDeg: number, radius: number): React.CSSProperties {
-  const rad = (angleDeg * Math.PI) / 180;
-  const x = Math.cos(rad) * radius;
-  const y = Math.sin(rad) * radius;
-  return {
-    position: "absolute",
-    left: `calc(50% + ${x}px)`,
-    top: `calc(50% + ${y}px)`,
-    transform: "translate(-50%, -50%)",
-  };
-}
+// ── Data ──
 
-const SKILL_SIGNALS = [
-  { label: "React", value: "12,402", pos: "left-4 top-10 sm:left-10" },
-  { label: "TypeScript", value: "9,110", pos: "right-4 top-24 sm:right-14" },
-  { label: "Python", value: "7,884", pos: "left-8 bottom-32 sm:left-16" },
-  { label: "Rust", value: "2,210", pos: "right-6 bottom-16 sm:right-20" },
+const NAV = [
+  { href: "#platform", label: "Platform" },
+  { href: "#agents", label: "Agents" },
+  { href: "#pricing", label: "Pricing" },
+  { href: "#work", label: "Work" },
+];
+
+const STAT_BAND = [
+  { value: "3M+", label: "Skill Signals Indexed" },
+  { value: "95%", label: "Match Accuracy" },
+  { value: "88%", label: "Response Rate" },
 ];
 
 const PARTNERS = ["Nimbus Systems", "Kestrel Labs", "Orbital Data", "Pale Fire Co.", "Vantablack"];
 
-const AGENTS = [
-  { icon: <Bell className="h-5 w-5" />, title: "Follow-up", desc: "Nudges stalled applications automatically.", angle: -90 },
-  { icon: <RefreshCw className="h-5 w-5" />, title: "Re-ranking", desc: "Learns from every 'not a fit' decision.", angle: -18 },
-  { icon: <Send className="h-5 w-5" />, title: "Outreach", desc: "Drafts messages to top-ranked candidates.", angle: 54 },
-  { icon: <BadgeCheck className="h-5 w-5" />, title: "Verification", desc: "Cross-checks skill claims against real work.", angle: 126 },
-  { icon: <CalendarCheck className="h-5 w-5" />, title: "Scheduling", desc: "Coordinates interview times across time zones.", angle: 198 },
+const ICON_STRIP = [
+  { icon: <Target className="h-6 w-6" />, title: "Real-Time Matching", desc: "Unbeatable signal" },
+  { icon: <RefreshCw className="h-6 w-6" />, title: "Re-Ranking Engine", desc: "Learns every day" },
+  { icon: <ShieldCheck className="h-6 w-6" />, title: "Verified-Skill Core", desc: "No fake claims" },
+  { icon: <Zap className="h-6 w-6" />, title: "Next-Gen Outreach", desc: "Zero wait limits" },
 ];
 
-const DEV_FEATURES = [
-  { icon: <GitBranch className="h-4 w-4" />, label: "Skill Diffs" },
-  { icon: <Zap className="h-4 w-4" />, label: "Availability Toggle" },
-  { icon: <FileText className="h-4 w-4" />, label: "Structured CV" },
-  { icon: <Bell className="h-4 w-4" />, label: "Agent Follow-up" },
-  { icon: <BadgeCheck className="h-4 w-4" />, label: "Verified Badge" },
-  { icon: <Send className="h-4 w-4" />, label: "Direct Outreach" },
+const NUMBERED_FEATURES = [
+  { n: "1", icon: <GitBranch className="h-5 w-5" />, title: "Skill Diffs", desc: "Match scores render as +react −jquery, mapping candidates to roles directly." },
+  { n: "2", icon: <Radar className="h-5 w-5" />, title: "Real-Time Ranking", desc: "Optimize sourcing decisions with live-updating candidate scores." },
+  { n: "3", icon: <Layers className="h-5 w-5" />, title: "Structured Pipeline", desc: "One schema across every profile. No PDFs, no parsing, no guessing." },
 ];
 
-const COMPANY_FEATURES = [
-  { icon: <Users className="h-4 w-4" />, label: "Candidate Ranking" },
-  { icon: <Building2 className="h-4 w-4" />, label: "Live Talent Pool" },
-  { icon: <RefreshCw className="h-4 w-4" />, label: "Re-ranking Agent" },
-  { icon: <CalendarCheck className="h-4 w-4" />, label: "Scheduling Agent" },
-  { icon: <Target className="h-4 w-4" />, label: "Directory Listing" },
-  { icon: <Send className="h-4 w-4" />, label: "Bulk Outreach" },
+const PILLARS = [
+  { tag: "MATCH-CORE", title: "VERIFIED-CORE MATCHING ENGINE", specs: ["24 Signals / 12 Traits Compared", "Up to 1.8x Match Precision"] },
+  { tag: "AGENT-MESH", title: "FOLLOW-THROUGH AGENT MESH", specs: ["Dual Outreach + Re-Rank Loop", "Zero Manual Chasing"] },
+  { tag: "SCHEMA", title: "STRUCTURED CV SCHEMA", specs: ["Single Canonical Template", "99.5% Parse-Free Accuracy"] },
 ];
 
-const OFFERS = [
-  { icon: <GitBranch className="h-5 w-5" />, title: "Skill Diffs", desc: "Match scores render as +react -jquery. See exactly what's missing before you apply." },
-  { icon: <Zap className="h-5 w-5" />, title: "Availability Signal", desc: "Toggle a single boolean. Companies searching for available devs see you in real time." },
-  { icon: <FileText className="h-5 w-5" />, title: "Structured CVs", desc: "One canonical template. Every profile fills the same schema. No PDFs, no parsing hell." },
-  { icon: <Bell className="h-5 w-5" />, title: "Follow-up Agent", desc: "Stalled applications get nudged automatically — no manual chasing required." },
-  { icon: <Building2 className="h-5 w-5" />, title: "Company Directory", desc: "Browse verified companies actively hiring, with live role counts and response times." },
-  { icon: <RefreshCw className="h-5 w-5" />, title: "Re-ranking Agent", desc: "Rankings improve from real feedback — every 'not a fit' teaches the system something." },
+const DASHBOARD_BENEFITS = [
+  { title: "Faster Time-to-Hire", desc: "Cut screening cycles down from weeks to days." },
+  { title: "Transparent Match Scores", desc: "Every ranking shows exactly why it landed there." },
+  { title: "Scales With Your Pipeline", desc: "From one open role to fifty, same signal quality." },
+  { title: "Dedicated Agent Support", desc: "Five background agents keep applications moving." },
 ];
 
-const FAQS = [
-  { q: "How does skill matching actually work?", a: "Your structured CV gets turned into a semantic fingerprint. Roles get the same treatment. Matching compares the two directly instead of scanning for keywords." },
-  { q: "Is my profile visible to every company?", a: "No — only when your availability signal is on. Flip it off and you're invisible to new searches, but existing conversations stay open." },
-  { q: "What do the agents actually do?", a: "Five background agents handle follow-ups, re-ranking, outreach, skill verification, and interview scheduling — so nothing you apply to goes stale." },
-  { q: "Is DevMatch free for developers?", a: "Yes. Developers always join free. Companies pay for listings and outreach tools." },
+const QUICK_FACTS = [
+  { icon: <Clock className="h-4 w-4" />, label: "Response Time", value: "< 2hrs" },
+  { icon: <Target className="h-4 w-4" />, label: "Accuracy", value: "94%" },
+  { icon: <Globe className="h-4 w-4" />, label: "Regions", value: "40+" },
+  { icon: <Wifi className="h-4 w-4" />, label: "Integrations", value: "18" },
+  { icon: <ShieldCheck className="h-4 w-4" />, label: "Uptime", value: "99.9%" },
+  { icon: <Headphones className="h-4 w-4" />, label: "Support", value: "24/7" },
+  { icon: <Cpu className="h-4 w-4" />, label: "Active Roles", value: "1.2K" },
 ];
 
-function CoverSection() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+const DIFFERENTIATORS = [
+  { icon: <Filter className="h-6 w-6" />, title: "Cross-Platform Sourcing", desc: "Pull candidates and roles from every channel into one ranked view." },
+  { icon: <Sparkles className="h-6 w-6" />, title: "AI-Powered Ranking", desc: "Scoring that reasons about skill overlap, not keyword frequency." },
+  { icon: <BadgeCheck className="h-6 w-6" />, title: "Train With Your Criteria", desc: "Teach the ranking model what 'a fit' means for your team specifically." },
+];
 
-  const scrollToLanding = () => {
-    document.getElementById("landing-start")?.scrollIntoView({ behavior: "smooth" });
-  };
+const DEV_FEATURES = ["Skill Diffs", "Availability Toggle", "Structured CV", "Agent Follow-up", "Verified Badge", "Direct Outreach"];
+const COMPANY_FEATURES = ["Candidate Ranking", "Live Talent Pool", "Re-ranking Agent", "Scheduling Agent", "Directory Listing", "Bulk Outreach"];
+
+const TESTIMONIALS = [
+  { quote: "The skill-diff view is the first hiring tool that showed me exactly what I was missing before I applied, not after I got rejected.", name: "Alex Rivera", role: "Senior Frontend Engineer" },
+  { quote: "We cut our first-response time in half. The follow-up agent alone paid for the seat.", name: "Priya Nandan", role: "Head of Talent, Kestrel Labs" },
+  { quote: "One structured CV, every company sees the same thing. No more reformatting for every ATS.", name: "Jordan Ellis", role: "Backend Developer" },
+];
+
+const FOOTER_COLS = [
+  { title: "Company", links: ["About", "Careers", "Blog", "Contact"] },
+  { title: "Product", links: ["Skill Diffs", "Agents", "Directory", "Pricing"] },
+  { title: "Resources", links: ["Docs", "API", "Status", "Guides"] },
+];
+
+// ── Header ──
+
+function Header() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 60);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const navIcons = [
+    { href: "#platform", label: "Platform", icon: <Layers className="h-4 w-4" /> },
+    { href: "#agents", label: "Agents", icon: <Cpu className="h-4 w-4" /> },
+    { href: "#pricing", label: "Pricing", icon: <Target className="h-4 w-4" /> },
+    { href: "#work", label: "Work", icon: <Building2 className="h-4 w-4" /> },
+  ];
 
   return (
-    <section className="relative flex min-h-screen flex-col overflow-hidden bg-navy px-4 text-center">
-      {/* ambient glow blobs */}
-      <div className="pointer-events-none absolute -left-20 top-1/4 h-72 w-72 rounded-full bg-[color:var(--accent)]/20 blur-[100px] animate-glow-pulse" />
-      <div className="pointer-events-none absolute -right-20 bottom-1/4 h-72 w-72 rounded-full bg-[color:var(--accent)]/10 blur-[110px] animate-glow-pulse" style={{ animationDelay: "1.5s" }} />
+    <>
+      {/* Horizontal nav — visible at the top of the page */}
+      <header
+        className={`sticky top-4 z-30 px-4 transition-all duration-500 ease-out sm:px-6 ${
+          scrolled ? "pointer-events-none -translate-y-6 opacity-0" : "translate-y-0 opacity-100"
+        }`}
+      >
+        <div className="mx-auto max-w-3xl">
+          <div className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-2 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl backdrop-saturate-150 sm:px-3">
+            <Link to="/" className="group flex flex-shrink-0 items-center justify-center rounded-full bg-white/10 p-2 transition-transform duration-300 group-hover:rotate-6">
+              <Logo className="h-5 w-5 text-[color:var(--accent)]" />
+            </Link>
 
-      {/* top utility pill */}
-      <div className={`mx-auto mt-8 transition-all duration-700 ${mounted ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"}`}>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-navy-border bg-navy-card px-3 py-1.5 text-xs font-medium text-[color:var(--accent)]">
-          <Sparkles className="h-3 w-3" />
-          Unlock your skill score
-          <ArrowRight className="h-3 w-3" />
-        </span>
-      </div>
+            <nav className="hidden flex-1 items-center justify-center gap-6 text-sm font-medium text-white/70 sm:flex">
+              {NAV.map((n) => (
+                <a key={n.label} href={n.href} className="transition-colors hover:text-white">
+                  {n.label}
+                </a>
+              ))}
+            </nav>
 
-      {/* floating skill-signal stat pills */}
-      {SKILL_SIGNALS.map((s, i) => (
-        <div
-          key={s.label}
-          className={`absolute ${s.pos} hidden animate-float-slow items-center gap-2 rounded-full border border-navy-border bg-navy-card/80 px-3 py-1.5 text-left backdrop-blur transition-all duration-700 sm:flex`}
-          style={{ animationDelay: `-${i * 1.3}s`, transitionDelay: `${400 + i * 100}ms`, opacity: mounted ? 1 : 0 }}
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--accent)]" />
-          <span className="text-xs font-medium text-navy-foreground">{s.label}</span>
-          <span className="text-[10px] text-navy-muted">{s.value}</span>
-        </div>
-      ))}
+            <div className="ml-auto hidden items-center gap-2 sm:flex">
+              <Link to="/auth" search={{ mode: "signin", role: "company" as const }} className="rounded-full px-3 py-2 text-sm font-medium text-white/70 transition-colors hover:text-white">
+                Login
+              </Link>
+              <Link
+                to="/auth"
+                search={{ mode: "signup", role: "company" as const }}
+                className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black transition-all hover:-translate-y-0.5 hover:bg-white/90"
+              >
+                Request Demo
+              </Link>
+            </div>
 
-      {/* center: rotating CSS-3D orb + headline */}
-      <div className="relative m-auto flex max-w-2xl flex-col items-center pt-10">
-        <div
-          className={`relative mb-6 h-24 w-24 transition-all duration-700 ${mounted ? "scale-100 opacity-100" : "scale-50 opacity-0"}`}
-          style={{ perspective: "600px" }}
-        >
-          <div
-            className="absolute inset-0 rounded-2xl border-2 border-[color:var(--accent)]/60 bg-[color:var(--accent)]/10 animate-spin-3d"
-            style={{ transformStyle: "preserve-3d" }}
-          />
-          <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-[color:var(--accent)] text-[color:var(--accent-foreground)]">
-            <Logo className="h-8 w-8" />
+            <button onClick={() => setMenuOpen((v) => !v)} className="ml-auto rounded-full p-2 text-white sm:hidden" aria-label="Toggle menu">
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
+
+          {menuOpen && (
+            <div className="mt-2 flex flex-col gap-1 rounded-3xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl backdrop-saturate-150 sm:hidden">
+              {NAV.map((n) => (
+                <a key={n.label} href={n.href} className="rounded-lg px-3 py-2 hover:bg-white/[0.08] hover:text-white">
+                  {n.label}
+                </a>
+              ))}
+              <Link to="/auth" search={{ mode: "signin", role: "company" as const }} className="rounded-lg px-3 py-2 hover:bg-white/[0.08] hover:text-white">Login</Link>
+              <Link to="/auth" search={{ mode: "signup", role: "company" as const }} className="mt-1 rounded-full bg-white px-3 py-2 text-center font-semibold text-black">
+                Request Demo
+              </Link>
+            </div>
+          )}
         </div>
+      </header>
 
-        <h1
-          className={`text-4xl font-bold leading-[1.05] tracking-tight text-navy-foreground transition-all duration-700 sm:text-6xl ${
-            mounted ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
-          }`}
-          style={{ transitionDelay: "150ms" }}
-        >
-          One Signal for
-          <br />
-          <span className="text-[color:var(--accent)]">Real Hiring</span>
-        </h1>
-        <p
-          className={`mx-auto mt-5 max-w-md text-navy-muted transition-all duration-700 sm:text-lg ${
-            mounted ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
-          }`}
-          style={{ transitionDelay: "300ms" }}
-        >
-          Dive into a hiring platform where skill-diffs replace keyword theater — built by devs who were sick of both sides of the process.
-        </p>
-
-        <div
-          className={`mt-8 flex flex-wrap justify-center gap-3 transition-all duration-700 ${mounted ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"}`}
-          style={{ transitionDelay: "450ms" }}
-        >
+      {/* Vertical dock — appears on the left edge once you scroll, stays visible the whole time */}
+      <nav
+        className={`fixed left-4 top-1/2 z-30 -translate-y-1/2 transition-all duration-500 ease-out ${
+          scrolled ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-16 opacity-0"
+        }`}
+      >
+        <div className="flex flex-col items-center gap-1 rounded-full border border-white/15 bg-white/10 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl backdrop-saturate-150">
+          <Link to="/" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10">
+            <Logo className="h-4 w-4 text-[color:var(--accent)]" />
+          </Link>
+          <div className="my-1 h-px w-6 bg-white/10" />
+          {navIcons.map((n) => (
+            <a
+              key={n.label}
+              href={n.href}
+              title={n.label}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-[color:var(--accent)]"
+            >
+              {n.icon}
+            </a>
+          ))}
+          <div className="my-1 h-px w-6 bg-white/10" />
           <Link
             to="/auth"
-            search={{ mode: "signup", role: "job_seeker" as const }}
-            className="inline-flex items-center gap-2 rounded-lg bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-[color:var(--accent-foreground)] transition-transform hover:-translate-y-0.5"
+            search={{ mode: "signup", role: "company" as const }}
+            title="Request Demo"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[color:var(--accent)] text-white transition-transform hover:scale-105"
           >
-            Open App <ArrowRight className="h-4 w-4" />
+            <Send className="h-4 w-4" />
           </Link>
-          <button onClick={scrollToLanding} className="inline-flex items-center gap-2 rounded-lg border border-navy-border px-5 py-3 text-sm font-semibold text-navy-foreground transition-colors hover:bg-navy-card">
-            Discover More
-          </button>
         </div>
-      </div>
-
-      {/* bottom: scroll counter + partner strip */}
-      <div className="relative z-10 mb-8">
-        <button
-          onClick={scrollToLanding}
-          className={`mx-auto mb-8 flex items-center gap-2 text-navy-muted transition-all duration-700 hover:text-navy-foreground ${mounted ? "opacity-100" : "opacity-0"}`}
-          style={{ transitionDelay: "600ms" }}
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-navy-border">
-            <ChevronDown className="h-3.5 w-3.5 animate-bounce" />
-          </span>
-          <span className="text-xs font-medium">01/02 · Scroll down</span>
-        </button>
-
-        <div className="border-t border-navy-border pt-6">
-          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-8 gap-y-3 px-4 opacity-60">
-            {PARTNERS.map((p) => (
-              <span key={p} className="text-xs font-semibold uppercase tracking-wide text-navy-muted">
-                {p}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
+      </nav>
+    </>
   );
 }
 
-function OrbitToggleSection() {
-  const [view, setView] = useState<"developer" | "company">("developer");
-  const features = view === "developer" ? DEV_FEATURES : COMPANY_FEATURES;
+// ── Hero (AgentAI style: huge headline, inline colored keywords, floating stat badges, glowing creature art) ──
 
+function GlowCreature() {
   return (
-    <section className="border-t border-border bg-card/40 py-16 sm:py-20">
-      <div className="mx-auto max-w-6xl px-4 text-center sm:px-6">
-        <Reveal>
-          <span className="inline-block -rotate-1 rounded-full border-2 border-[color:var(--accent)] bg-[color:var(--accent)]/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-[color:var(--accent)]">
-            pick your side
-          </span>
-          <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Built for Both Sides</h2>
-          <p className="mx-auto mt-3 max-w-lg text-muted-foreground">
-            Same platform, two very different toolkits. Flip the switch and watch it change.
-          </p>
-        </Reveal>
-
-        <Reveal delay={100}>
-          <div className="mx-auto mt-8 inline-flex items-center rounded-full border border-border bg-background p-1">
-            <button
-              onClick={() => setView("developer")}
-              className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                view === "developer" ? "bg-[color:var(--primary)] text-[color:var(--primary-foreground)]" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Laptop className="h-4 w-4" /> Developer
-            </button>
-            <button
-              onClick={() => setView("company")}
-              className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                view === "company" ? "bg-[color:var(--primary)] text-[color:var(--primary-foreground)]" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Building2 className="h-4 w-4" /> Company
-            </button>
-          </div>
-        </Reveal>
-
-        <Reveal delay={150}>
-          <div className="relative mx-auto mt-14 h-[340px] w-full max-w-[380px] sm:h-[420px] sm:max-w-[420px]">
-            {/* orbit ring */}
-            <div className="absolute inset-8 rounded-full border border-dashed border-border sm:inset-12" />
-
-            {/* center rotating 3D icon */}
-            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ perspective: "700px" }}>
-              <div
-                key={view}
-                className="relative flex h-24 w-24 items-center justify-center rounded-3xl bg-[color:var(--primary)] text-[color:var(--primary-foreground)] shadow-xl animate-pop-in sm:h-28 sm:w-28"
-                style={{ transformStyle: "preserve-3d" }}
-              >
-                <div className="animate-spin-3d">
-                  {view === "developer" ? <Laptop className="h-10 w-10 sm:h-12 sm:w-12" /> : <Building2 className="h-10 w-10 sm:h-12 sm:w-12" />}
-                </div>
-              </div>
-            </div>
-
-            {/* orbiting feature pills */}
-            {features.map((f, i) => {
-              const angle = -90 + i * 60;
-              const radius = 160;
-              return (
-                <div key={`${view}-${f.label}`} style={{ ...polarStyle(angle, radius), animationDelay: `${i * 60}ms` }} className="animate-pop-in">
-                  <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-medium shadow-sm sm:text-xs">
-                    <span className="text-[color:var(--accent)]">{f.icon}</span>
-                    {f.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </Reveal>
-      </div>
-    </section>
+    <svg viewBox="0 0 320 320" className="h-full w-full overflow-visible">
+      <defs>
+        <radialGradient id="creatureGlow" cx="50%" cy="35%" r="65%">
+          <stop offset="0%" stopColor="#FF4A4A" stopOpacity="0.9" />
+          <stop offset="55%" stopColor="#FF2B2B" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#5C0A0A" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="160" cy="110" rx="90" ry="70" fill="url(#creatureGlow)" className="animate-glow-pulse" />
+      <ellipse cx="160" cy="105" rx="62" ry="46" fill="#FF2B2B" opacity="0.85" />
+      <ellipse cx="160" cy="105" rx="62" ry="46" fill="none" stroke="#FF4A4A" strokeWidth="1.5" opacity="0.6" />
+      {Array.from({ length: 9 }).map((_, i) => {
+        const x = 90 + i * 18;
+        const sway = i % 2 === 0 ? 12 : -10;
+        return (
+          <path
+            key={i}
+            d={`M${x} 145 C ${x + sway} 200, ${x - sway} 240, ${x} 300`}
+            stroke="#FF2B2B"
+            strokeWidth="2"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.55"
+            className="animate-float-slow"
+            style={{ animationDelay: `${i * 0.3}s` }}
+          />
+        );
+      })}
+    </svg>
   );
 }
 
-function ConnectedAgents() {
+function Hero() {
   return (
-    <section id="agents" className="border-t border-border bg-navy">
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <Reveal>
-          <div className="mb-12 text-center">
-            <span className="inline-block rotate-1 rounded-full border-2 border-[color:var(--accent)] bg-[color:var(--accent)]/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-[color:var(--accent)]">
-              running 24/7
+    <section id="home" className="relative overflow-hidden bg-navy px-4 pb-16 pt-14 sm:px-6 sm:pt-20">
+      <div className="pointer-events-none absolute right-0 top-0 h-[500px] w-[500px] rounded-full bg-[color:var(--accent)]/10 blur-[120px]" />
+      <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+        <div>
+          <Reveal>
+            <span className="glass-panel inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium text-[color:var(--accent)]">
+              <Sparkles className="h-3 w-3" /> AI Hiring Agency
             </span>
-            <h2 className="mt-4 text-2xl font-bold tracking-tight text-navy-foreground sm:text-3xl">5 Agents. All Connected.</h2>
-            <p className="mx-auto mt-2 max-w-md text-navy-muted">Not five separate tools — one loop that keeps every application moving.</p>
-          </div>
-        </Reveal>
-
-        {/* radial diagram — desktop */}
-        <Reveal delay={100} className="relative mx-auto hidden h-[440px] w-full max-w-[440px] lg:block">
-          <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 440 440">
-            {AGENTS.map((a) => {
-              const rad = (a.angle * Math.PI) / 180;
-              const x2 = 220 + Math.cos(rad) * 170;
-              const y2 = 220 + Math.sin(rad) * 170;
-              return (
-                <line
-                  key={a.title}
-                  x1={220}
-                  y1={220}
-                  x2={x2}
-                  y2={y2}
-                  stroke="var(--accent)"
-                  strokeWidth="1.5"
-                  opacity="0.5"
-                  className="animate-arc-flow"
-                />
-              );
-            })}
-          </svg>
-
-          <div className="absolute left-1/2 top-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border border-navy-border bg-navy-card animate-glow-pulse">
-            <Logo className="h-6 w-6 text-[color:var(--accent)]" />
-            <span className="mt-1 text-[10px] font-semibold text-navy-foreground">AI Core</span>
-          </div>
-
-          {AGENTS.map((a) => (
-            <div key={a.title} style={polarStyle(a.angle, 170)} className="group w-40 -translate-x-1/2 -translate-y-1/2">
-              <div className="rounded-xl border border-navy-border bg-navy-card p-3 text-left transition-all hover:-translate-y-1 hover:border-[color:var(--accent)]/50">
-                <span className="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-[color:var(--accent)]/15 text-[color:var(--accent)]">
-                  {a.icon}
-                </span>
-                <div className="text-xs font-semibold text-navy-foreground">{a.title} Agent</div>
-                <div className="mt-0.5 text-[11px] text-navy-muted">{a.desc}</div>
-              </div>
+          </Reveal>
+          <Reveal delay={80}>
+            <h1 className="mt-5 text-5xl font-bold leading-[1.02] tracking-tight text-navy-foreground sm:text-6xl">
+              Your Next Dev
+              <br />
+              Hire, <span className="text-[color:var(--accent)] [text-shadow:0_0_30px_rgba(255,74,74,0.5)]">On Demand</span>
+            </h1>
+          </Reveal>
+          <Reveal delay={140}>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link to="/auth" search={{ mode: "signup", role: "job_seeker" as const }} className="glow-crimson inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#FF3B3B] to-[color:var(--primary)] px-5 py-3 text-sm font-semibold text-[color:var(--primary-foreground)] transition-all hover:-translate-y-0.5">
+                View Roles
+              </Link>
+              <Link to="/auth" search={{ mode: "signup", role: "company" as const }} className="glass-panel inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold text-navy-foreground transition-all hover:-translate-y-0.5 hover:bg-white/[0.06]">
+                View Pricing Plans
+              </Link>
             </div>
-          ))}
-        </Reveal>
+          </Reveal>
 
-        {/* stacked cards — mobile/tablet fallback */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:hidden">
-          {AGENTS.map((a, i) => (
-            <Reveal key={a.title} delay={i * 60}>
-              <div className="rounded-xl border border-navy-border bg-navy-card p-4 text-left">
-                <span className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-[color:var(--accent)]/15 text-[color:var(--accent)]">
-                  {a.icon}
-                </span>
-                <div className="text-sm font-semibold text-navy-foreground">{a.title} Agent</div>
-                <div className="mt-1 text-xs text-navy-muted">{a.desc}</div>
-              </div>
-            </Reveal>
-          ))}
+          <Reveal delay={220}>
+            <p className="mt-10 max-w-lg text-navy-muted">
+              We <span className="font-semibold text-[color:var(--accent)]">match</span> and{" "}
+              <span className="font-semibold text-[color:var(--accent)]">deploy</span> developers with
+              people at the core, ensuring every hire <span className="font-semibold text-[color:var(--accent)]">enhances</span> a
+              real team, not just a headcount.
+            </p>
+          </Reveal>
+
+          <Reveal delay={280}>
+            <div className="mt-6 flex items-center gap-4">
+              <span className="flex items-center gap-1.5 text-sm text-navy-muted">
+                <Star className="h-4 w-4 fill-[color:var(--accent)] text-[color:var(--accent)]" />
+                4.9 average rating
+              </span>
+              <span className="text-sm text-navy-muted">Remote-first · matching worldwide</span>
+            </div>
+          </Reveal>
+        </div>
+
+        <div className="relative h-[320px] sm:h-[380px]">
+          <GlowCreature />
+          <div className="glass-panel absolute -left-2 top-4 rounded-xl px-4 py-2.5 shadow-[0_0_30px_rgba(255,43,43,0.2)] sm:left-2">
+            <div className="text-lg font-bold text-navy-foreground">230+</div>
+            <div className="text-[11px] text-navy-muted">Companies hiring</div>
+          </div>
+          <div className="glass-panel absolute -right-2 top-1/2 rounded-xl px-4 py-2.5 shadow-[0_0_30px_rgba(255,43,43,0.2)] sm:right-2">
+            <div className="text-lg font-bold text-navy-foreground">400+</div>
+            <div className="text-[11px] text-navy-muted">Placements made</div>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-function FAQSection() {
-  const [open, setOpen] = useState<number | null>(0);
+function StatBand() {
   return (
-    <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-20">
-      <Reveal>
-        <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">Questions? Answers.</h2>
-      </Reveal>
-      <div className="mt-10 space-y-3">
-        {FAQS.map((f, i) => (
-          <Reveal key={f.q} delay={i * 60}>
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
-              <button
-                onClick={() => setOpen(open === i ? null : i)}
-                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold"
-              >
-                {f.q}
-                <Plus className={`h-4 w-4 flex-shrink-0 transition-transform ${open === i ? "rotate-45" : ""}`} />
-              </button>
-              <div className={`grid transition-all duration-300 ${open === i ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
-                <div className="overflow-hidden">
-                  <p className="px-5 pb-4 text-sm text-muted-foreground">{f.a}</p>
-                </div>
-              </div>
-            </div>
+    <div className="border-y border-navy-border bg-navy">
+      <div className="mx-auto grid max-w-6xl grid-cols-3 gap-4 px-4 py-8 text-center sm:px-6">
+        {STAT_BAND.map((s, i) => (
+          <Reveal key={s.label} delay={i * 60}>
+            <div className="text-3xl font-bold text-[color:var(--accent)] sm:text-4xl">{s.value}</div>
+            <div className="mt-1 text-xs text-navy-muted sm:text-sm">{s.label}</div>
           </Reveal>
         ))}
       </div>
+    </div>
+  );
+}
+
+function TrustBar() {
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-10 text-center sm:px-6">
+      <Reveal>
+        <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Trusted by innovative leaders</div>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-3 opacity-70">
+          {PARTNERS.map((p) => (
+            <span key={p} className="text-sm font-semibold text-foreground">{p}</span>
+          ))}
+        </div>
+      </Reveal>
+    </div>
+  );
+}
+
+function IconStrip() {
+  return (
+    <div className="border-y border-navy-border bg-navy">
+      <div className="mx-auto grid max-w-6xl grid-cols-2 divide-y divide-navy-border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        {ICON_STRIP.map((f, i) => (
+          <Reveal key={f.title} delay={i * 60} className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+            <span className="text-[color:var(--accent)]">{f.icon}</span>
+            <div className="text-xs font-bold uppercase tracking-wide text-navy-foreground">{f.title}</div>
+            <div className="text-[11px] text-navy-muted">{f.desc}</div>
+          </Reveal>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NumberedFeatures() {
+  return (
+    <section id="platform" className="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-20">
+      <Reveal className="text-center">
+        <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Key Platform Features</h2>
+        <p className="mx-auto mt-3 max-w-lg text-muted-foreground">Three steps between a stalled search and a signed offer.</p>
+      </Reveal>
+
+      <div className="relative mt-14 pl-10 sm:pl-14">
+        <div className="absolute left-[15px] top-2 bottom-2 w-px bg-gradient-to-b from-[color:var(--accent)]/60 via-navy-border to-transparent sm:left-[19px]" />
+        <div className="space-y-12">
+          {NUMBERED_FEATURES.map((f, i) => (
+            <Reveal key={f.title} delay={i * 100} className="relative">
+              <span className="absolute -left-10 top-0 flex h-8 w-8 items-center justify-center rounded-full bg-[color:var(--primary)] text-xs font-bold text-[color:var(--primary-foreground)] shadow-[0_0_20px_rgba(255,43,43,0.4)] sm:-left-14 sm:h-10 sm:w-10">
+                {f.n}
+              </span>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-lg font-bold text-foreground">
+                  <span className="text-[color:var(--accent)]">{f.icon}</span>
+                  {f.title}
+                </h3>
+                <button className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--link)]">
+                  Learn More <ArrowUpRight className="h-3 w-3" />
+                </button>
+              </div>
+              <p className="mt-2 max-w-xl text-sm text-muted-foreground">{f.desc}</p>
+            </Reveal>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }
 
-function Landing() {
-  const [menuOpen, setMenuOpen] = useState(false);
-
+function PillarCards() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <CoverSection />
-
-      {/* Header */}
-      <div id="landing-start" />
-      <header className="border-b border-border">
-        <div className="mx-auto flex h-20 max-w-6xl items-center px-4 sm:px-6">
-          <Link to="/" className="group flex items-center gap-2 text-lg font-bold">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[color:var(--primary)] text-[color:var(--primary-foreground)] transition-transform duration-300 group-hover:rotate-6">
-              <Logo className="h-4 w-4" />
-            </span>
-            DevMatch
-            <span className="hidden -rotate-2 rounded-full border border-[color:var(--accent)] bg-[color:var(--accent)]/10 px-2 py-0.5 text-[10px] font-bold uppercase text-[color:var(--accent)] sm:inline-block">
-              beta
-            </span>
-          </Link>
-
-          <nav className="ml-10 hidden items-center gap-8 text-sm font-medium text-muted-foreground sm:flex">
-            <a href="#home" className="relative text-foreground after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:w-full after:bg-[color:var(--accent)]">Home</a>
-            <a href="#about" className="relative transition-colors hover:text-foreground after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:w-0 after:bg-[color:var(--accent)] after:transition-all hover:after:w-full">About</a>
-            <a href="#offer" className="relative transition-colors hover:text-foreground after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:w-0 after:bg-[color:var(--accent)] after:transition-all hover:after:w-full">What You Get</a>
-            <a href="#agents" className="relative transition-colors hover:text-foreground after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:w-0 after:bg-[color:var(--accent)] after:transition-all hover:after:w-full">Agents</a>
-          </nav>
-
-          <div className="ml-auto hidden items-center gap-3 sm:flex">
-            <Link to="/auth" search={{ mode: "login" }} className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-              Log in
-            </Link>
-            <Link
-              to="/auth"
-              search={{ mode: "signup" }}
-              className="rounded-lg bg-[color:var(--primary)] px-5 py-2.5 text-sm font-semibold text-[color:var(--primary-foreground)] transition-all hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
-            >
-              Get Started
-            </Link>
-          </div>
-
-          <button onClick={() => setMenuOpen((v) => !v)} className="ml-auto p-2 text-foreground sm:hidden" aria-label="Toggle menu">
-            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
-
-        {menuOpen && (
-          <div className="animate-[fade-in-down_0.25s_ease-out] flex flex-col gap-1 border-t border-border px-4 py-3 text-sm sm:hidden">
-            <a href="#home" className="rounded-lg px-3 py-2 hover:bg-secondary">Home</a>
-            <a href="#about" className="rounded-lg px-3 py-2 hover:bg-secondary">About</a>
-            <a href="#offer" className="rounded-lg px-3 py-2 hover:bg-secondary">What You Get</a>
-            <a href="#agents" className="rounded-lg px-3 py-2 hover:bg-secondary">Agents</a>
-            <Link to="/auth" search={{ mode: "login" }} className="rounded-lg px-3 py-2 hover:bg-secondary">Log in</Link>
-            <Link to="/auth" search={{ mode: "signup" }} className="mt-1 rounded-lg bg-[color:var(--primary)] px-3 py-2 text-center font-semibold text-[color:var(--primary-foreground)]">
-              Get Started
-            </Link>
-          </div>
-        )}
-      </header>
-
-      {/* Hero */}
-      <section id="home" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-        <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
-          <div>
-            <Reveal>
-              <div className="mb-5 inline-flex -rotate-1 items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-[color:var(--link)]">
-                <Zap className="h-3 w-3" />
-                built by devs sick of ATS hell
-              </div>
-            </Reveal>
-
-            <Reveal delay={80}>
-              <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-                Find Your Next Role
-                <br />
-                with{" "}
-                <span className="relative inline-block text-[color:var(--accent)]">
-                  Skill Signals
-                  <span className="absolute -bottom-1 left-0 h-1 w-full origin-left scale-x-0 animate-[scale-in_0.8s_ease-out_0.6s_forwards] rounded-full bg-[color:var(--accent)]/40" />
-                </span>
-              </h1>
-            </Reveal>
-
-            <Reveal delay={160}>
-              <p className="mt-6 max-w-lg text-lg text-muted-foreground">
-                DevMatch is a hiring platform for developers who are tired of keyword-stuffed
-                CVs and companies who need signal, not noise. Structured CVs, skill-diffs,
-                and agents that follow through.
-              </p>
-            </Reveal>
-
-            <Reveal delay={240}>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link
-                  to="/auth"
-                  search={{ mode: "signup", role: "job_seeker" as const }}
-                  className="group inline-flex items-center gap-2 rounded-lg bg-[color:var(--primary)] px-5 py-3 text-sm font-semibold text-[color:var(--primary-foreground)] transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[color:var(--primary)]/20 active:translate-y-0"
-                >
-                  Get Started Today
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-                <Link
-                  to="/auth"
-                  search={{ mode: "signup", role: "company" as const }}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border px-5 py-3 text-sm font-semibold transition-all hover:-translate-y-0.5 hover:bg-secondary active:translate-y-0"
-                >
-                  Hire on DevMatch
-                </Link>
-              </div>
-            </Reveal>
-          </div>
-
-          {/* Decorative network diagram */}
-          <Reveal delay={200} className="relative hidden h-[340px] lg:block">
-            <svg viewBox="0 0 400 340" className="absolute inset-0 h-full w-full" fill="none">
-              <circle cx="150" cy="130" r="26" stroke="var(--border)" strokeWidth="1.5" className="animate-glow-pulse" />
-              <circle cx="150" cy="130" r="6" fill="var(--muted-foreground)" opacity="0.4" />
-              <circle cx="175" cy="215" r="6" fill="var(--muted-foreground)" opacity="0.4" />
-              <line x1="60" y1="60" x2="150" y2="130" stroke="var(--accent)" strokeWidth="1.5" opacity="0.5" className="animate-draw-line" />
-              <line x1="150" y1="130" x2="300" y2="70" stroke="var(--accent)" strokeWidth="1.5" opacity="0.5" className="animate-draw-line" style={{ animationDelay: "-5s" }} />
-              <line x1="150" y1="130" x2="175" y2="215" stroke="var(--accent)" strokeWidth="1.5" opacity="0.5" className="animate-draw-line" style={{ animationDelay: "-10s" }} />
-              <line x1="175" y1="215" x2="340" y2="245" stroke="var(--accent)" strokeWidth="1.5" opacity="0.5" className="animate-draw-line" style={{ animationDelay: "-15s" }} />
-              <circle cx="60" cy="60" r="4" fill="var(--accent)" className="animate-float" />
-              <circle cx="300" cy="70" r="4" fill="var(--accent)" className="animate-float-slow" style={{ animationDelay: "-2s" }} />
-              <circle cx="340" cy="245" r="4" fill="var(--accent)" className="animate-float" style={{ animationDelay: "-3s" }} />
-            </svg>
-
-            <Pill className="left-2 top-8 animate-float" icon={<Target className="h-3.5 w-3.5" />} label="Skill Match" />
-            <Pill className="right-4 top-2 animate-float-slow" icon={<ShieldCheck className="h-3.5 w-3.5" />} label="Verified CV" style={{ animationDelay: "-1.5s" }} />
-            <Pill className="right-0 top-[210px] animate-float" icon={<Bell className="h-3.5 w-3.5" />} label="Agent Follow-up" style={{ animationDelay: "-2.5s" }} />
-          </Reveal>
-        </div>
-      </section>
-
-      {/* Category pill bar — dark, auto-scrolling marquee */}
-      <div className="group overflow-hidden border-y border-navy-border bg-navy py-4">
-        <div className="flex w-max animate-marquee gap-3 px-4 group-hover:[animation-play-state:paused]">
-          {[...Array(2)].flatMap((_, r) =>
-            ["Engineering", "Design", "Product", "Data & ML", "Marketing", "Sales", "Operations", "Support"].map((c, i) => (
-              <span
-                key={`${c}-${r}-${i}`}
-                className="flex-shrink-0 rounded-full border border-navy-border bg-navy-card px-4 py-2 text-xs font-medium text-navy-foreground/90 transition-colors hover:border-[color:var(--accent)]/50 hover:text-[color:var(--accent)]"
-              >
-                {c}
-              </span>
-            ))
-          )}
-        </div>
-      </div>
-
-      {/* About — dark split section */}
-      <section id="about" className="bg-navy">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-          <Reveal>
-            <div className="grid gap-10 lg:grid-cols-2 lg:items-start">
-              <div>
-                <div className="mb-3 text-sm font-semibold text-[color:var(--accent)]">About DevMatch</div>
-                <p className="max-w-md text-navy-muted">
-                  DevMatch is a trusted matching layer between developers and the companies
-                  hiring them. We replace keyword-matching theater with structured skill
-                  signals and agents that keep the process moving.
-                </p>
-
-                <div className="mt-6 text-sm font-semibold text-navy-foreground">Our Core Values</div>
-                <div className="mt-3 space-y-3">
-                  <Reveal><ValueRow icon={<ShieldCheck className="h-4 w-4" />} title="Transparency" desc="Every match shows exactly why it happened — no black-box scoring." /></Reveal>
-                  <Reveal delay={80}><ValueRow icon={<Zap className="h-4 w-4" />} title="Signal Quality" desc="Structured data beats parsed PDFs. One schema, every profile." /></Reveal>
-                  <Reveal delay={160}><ValueRow icon={<Target className="h-4 w-4" />} title="Follow-through" desc="Agents keep applications moving so nothing goes stale." /></Reveal>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-navy-border bg-navy-card p-6 transition-all hover:border-[color:var(--accent)]/40">
-                <div className="mb-4 flex items-center justify-between">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color:var(--accent)]/15 text-[color:var(--accent)] animate-glow-pulse">
-                    <Users className="h-5 w-5" />
-                  </span>
-                  <Zap className="h-4 w-4 text-navy-muted" />
-                </div>
-                <div className="mb-2 text-center text-sm font-semibold text-navy-foreground">Why Choose DevMatch?</div>
-                <p className="text-center text-sm text-navy-muted">
-                  We combine skill-level matching with autonomous follow-up to deliver
-                  hires that actually stick. Purpose-built for developers and the teams
-                  hiring them.
-                </p>
-                <ul className="mt-4 space-y-2 text-sm text-navy-muted">
-                  {[
-                    "Structured, comparable skill-diffs",
-                    "Agents that follow through automatically",
-                    "Real-time availability, not stale resumes",
-                    "Transparent, explainable match scores",
-                  ].map((t) => (
-                    <li key={t} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[color:var(--accent)]" />
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* What You Get — light grid */}
-      <section id="offer" className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6 sm:py-20">
-        <Reveal>
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">What You Get</h2>
-          <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-            Everything you need to hire — or get hired — without the keyword-matching theater.
-          </p>
+    <section className="border-t border-border bg-card/40 py-16 sm:py-20">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6">
+        <Reveal className="text-center">
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Hardware-Grade Matching Core</h2>
+          <p className="mx-auto mt-3 max-w-lg text-muted-foreground">Three subsystems, laid out spec-sheet style.</p>
         </Reveal>
 
-        <div className="mt-12 grid gap-6 text-left sm:grid-cols-2 lg:grid-cols-3">
-          {OFFERS.map((o, i) => (
-            <Reveal key={o.title} delay={i * 60}>
-              <div className="group h-full rounded-2xl bg-card p-6 transition-all duration-300 hover:-translate-y-1.5 hover:rotate-1 hover:shadow-xl hover:shadow-black/5">
-                <span className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[color:var(--accent)]/15 text-[color:var(--accent)] transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
-                  {o.icon}
-                </span>
-                <div className="mb-1.5 font-semibold">{o.title}</div>
-                <p className="text-sm text-muted-foreground">{o.desc}</p>
-                <button className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[color:var(--link)]">
-                  Discover More <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+        <div className="mt-10 overflow-hidden rounded-2xl border border-navy-border">
+          {PILLARS.map((p, i) => (
+            <Reveal key={p.title} delay={i * 70}>
+              <div className={`group flex flex-col gap-4 px-5 py-6 transition-colors hover:bg-white/[0.03] sm:flex-row sm:items-center sm:gap-8 sm:px-8 ${i !== 0 ? "border-t border-navy-border" : ""}`}>
+                <div className="flex items-center gap-4 sm:w-72 sm:flex-shrink-0">
+                  <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg bg-[color:var(--primary)]/15 text-[color:var(--accent)] shadow-[0_0_0_rgba(255,43,43,0)] transition-shadow group-hover:shadow-[0_0_25px_rgba(255,43,43,0.35)]">
+                    <Cpu className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{p.tag}</div>
+                    <div className="text-sm font-bold uppercase tracking-wide text-[color:var(--accent)]">{p.title}</div>
+                  </div>
+                </div>
+                <div className="grid flex-1 grid-cols-1 gap-1.5 text-sm text-muted-foreground sm:grid-cols-2">
+                  {p.specs.map((s) => (
+                    <div key={s} className="flex items-center gap-2">
+                      <span className="h-1 w-1 flex-shrink-0 rounded-full bg-[color:var(--accent)]" /> {s}
+                    </div>
+                  ))}
+                </div>
+                <button className="inline-flex flex-shrink-0 items-center gap-1 text-xs font-semibold uppercase tracking-wide text-[color:var(--link)] sm:ml-auto">
+                  Details <ArrowUpRight className="h-3 w-3" />
                 </button>
               </div>
             </Reveal>
           ))}
         </div>
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      <OrbitToggleSection />
-
-      <ConnectedAgents />
-
-      <FAQSection />
-
-      {/* Closing CTA — dark navy banner */}
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+function DashboardBenefits() {
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+      <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
         <Reveal>
-          <div className="group relative overflow-hidden rounded-2xl bg-navy px-6 py-14 text-center">
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--accent)]/10 blur-[90px] animate-glow-pulse" />
-            <span className="absolute left-6 top-6 h-2 w-2 rounded-full bg-navy-muted" />
-            <h2 className="relative text-2xl font-bold text-navy-foreground sm:text-3xl">Need Your Next Hire?</h2>
-            <p className="relative mx-auto mt-3 max-w-md text-navy-muted">
-              Every role is different. Let's match it to developers with the exact skills it needs.
-            </p>
-            <Link
-              to="/auth"
-              search={{ mode: "signup", role: "company" as const }}
-              className="relative mt-7 inline-flex items-center gap-2 rounded-lg bg-[color:var(--accent)] px-6 py-3 text-sm font-semibold text-[color:var(--accent-foreground)] transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[color:var(--accent)]/30"
-            >
-              Book a Walkthrough <ArrowRight className="h-4 w-4" />
-            </Link>
+          <div className="glass-panel rounded-2xl p-5 shadow-[0_0_60px_rgba(255,43,43,0.15)] sm:p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="text-sm font-semibold text-foreground">Senior Frontend Role — Live Ranking</div>
+              <span className="flex h-2 w-2 rounded-full bg-[color:var(--accent)] shadow-[0_0_8px_var(--accent)]" />
+            </div>
+            <div className="space-y-3">
+              {[
+                { name: "S. Okafor", role: "Senior Frontend", match: 96, add: ["react", "typescript"], remove: ["jquery"] },
+                { name: "L. Petrova", role: "Backend / Go", match: 91, add: ["postgres", "grpc"], remove: [] },
+                { name: "M. Haddad", role: "Full-Stack", match: 87, add: ["next.js", "prisma"], remove: ["php"] },
+              ].map((c) => (
+                <div key={c.name} className="rounded-xl border border-navy-border bg-black/30 p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-semibold text-foreground">{c.name}</div>
+                      <div className="text-xs text-muted-foreground">{c.role}</div>
+                    </div>
+                    <div className="text-lg font-bold text-[color:var(--accent)]">{c.match}%</div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px]">
+                    {c.add.map((s) => <span key={s} className="skill-add">+{s}</span>)}
+                    {c.remove.map((s) => <span key={s} className="skill-remove">-{s}</span>)}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </Reveal>
-      </section>
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 text-xs text-muted-foreground sm:px-6">
+        <Reveal delay={120}>
+          <span className="glass-panel inline-block rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide text-[color:var(--accent)]">
+            drive results
+          </span>
+          <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Optimize Every Hire</h2>
+          <div className="mt-6 space-y-4">
+            {DASHBOARD_BENEFITS.map((b, i) => (
+              <div key={b.title} className="flex items-start gap-3">
+                <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[color:var(--primary)]/15 text-xs font-bold text-[color:var(--accent)]">
+                  {i + 1}
+                </span>
+                <div>
+                  <div className="text-sm font-semibold text-foreground">{b.title}</div>
+                  <div className="text-xs text-muted-foreground">{b.desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function QuickFactsBar() {
+  return (
+    <div className="border-y border-navy-border bg-navy">
+      <div className="mx-auto flex max-w-6xl flex-wrap justify-center gap-x-8 gap-y-4 px-4 py-6 sm:px-6">
+        {QUICK_FACTS.map((q) => (
+          <div key={q.label} className="flex items-center gap-2">
+            <span className="text-[color:var(--accent)]">{q.icon}</span>
+            <div className="text-left">
+              <div className="text-xs font-bold text-navy-foreground">{q.value}</div>
+              <div className="text-[10px] text-navy-muted">{q.label}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PainPoint() {
+  return (
+    <section className="bg-navy">
+      <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-20">
+        <Reveal>
+          <h2 className="text-3xl font-bold tracking-tight text-navy-foreground sm:text-4xl">
+            Still Screening Resumes By Hand?
+          </h2>
+          <p className="mx-auto mt-4 max-w-xl text-navy-muted">
+            Your team is overwhelmed, great candidates are lost after hours, and applicants want
+            instant signal. Manual screening isn't scalable — it's time for structured matching.
+          </p>
+        </Reveal>
+        <Reveal delay={100}>
+          <div className="mt-10 flex flex-wrap justify-center gap-10">
+            <div>
+              <div className="text-3xl font-bold text-[color:var(--accent)]">12,400+</div>
+              <div className="text-xs text-navy-muted">Developers ready now</div>
+            </div>
+            <div>
+              <div className="text-3xl font-bold text-[color:var(--accent)]">48h</div>
+              <div className="text-xs text-navy-muted">Avg. time to first match</div>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function DifferentiatorCards() {
+  return (
+    <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-20">
+      <Reveal className="text-center">
+        <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">What Makes DevMatch Different?</h2>
+      </Reveal>
+
+      <div className="mt-14 space-y-14">
+        {DIFFERENTIATORS.map((d, i) => {
+          const flipped = i % 2 === 1;
+          return (
+            <Reveal key={d.title} delay={i * 80}>
+              <div className={`flex flex-col items-center gap-6 sm:flex-row sm:gap-10 ${flipped ? "sm:flex-row-reverse" : ""}`}>
+                <div className="relative flex h-28 w-28 flex-shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br from-[#FF2B2B]/15 to-transparent">
+                  <span className="pointer-events-none absolute select-none text-6xl font-black text-white/[0.04]">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-[color:var(--primary)]/20 text-[color:var(--accent)] shadow-[0_0_30px_rgba(255,43,43,0.3)]">
+                    {d.icon}
+                  </span>
+                </div>
+                <div className={`flex-1 ${flipped ? "sm:text-right" : ""}`}>
+                  <h3 className="text-xl font-bold text-foreground">{d.title}</h3>
+                  <p className="mt-2 max-w-md text-sm text-muted-foreground sm:max-w-none">{d.desc}</p>
+                </div>
+              </div>
+              {i !== DIFFERENTIATORS.length - 1 && <div className="mx-auto mt-14 h-px w-full max-w-md bg-navy-border" />}
+            </Reveal>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function ProductCards() {
+  const [side, setSide] = useState<"developer" | "company">("developer");
+  const features = side === "developer" ? DEV_FEATURES : COMPANY_FEATURES;
+
+  return (
+    <section className="border-t border-border bg-card/40 py-16 sm:py-20">
+      <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
+        <Reveal>
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Built for Both Sides</h2>
+          <p className="mx-auto mt-3 max-w-md text-muted-foreground">Same platform, one switch away from a very different toolkit.</p>
+        </Reveal>
+
+        <Reveal delay={80}>
+          <div className="glass-panel mx-auto mt-8 inline-flex items-center rounded-full p-1">
+            <button
+              onClick={() => setSide("developer")}
+              className={`flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold transition-colors ${side === "developer" ? "glow-crimson bg-[color:var(--primary)] text-[color:var(--primary-foreground)]" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <Laptop className="h-4 w-4" /> Developers
+            </button>
+            <button
+              onClick={() => setSide("company")}
+              className={`flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold transition-colors ${side === "company" ? "glow-crimson bg-[color:var(--primary)] text-[color:var(--primary-foreground)]" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              <Building2 className="h-4 w-4" /> Companies
+            </button>
+          </div>
+        </Reveal>
+
+        <Reveal delay={140}>
+          <p className="mx-auto mt-8 max-w-sm text-sm text-muted-foreground">
+            {side === "developer" ? "Free forever. Get matched on skill, not keywords." : "Ranked candidates, live pipelines, agents that follow through."}
+          </p>
+          <div className="mx-auto mt-6 flex max-w-lg flex-wrap justify-center gap-2.5">
+            {features.map((f) => (
+              <span key={f} className="glass-panel rounded-full px-4 py-2 text-xs font-medium text-foreground transition-shadow hover:shadow-[0_0_20px_rgba(255,43,43,0.25)]">
+                {f}
+              </span>
+            ))}
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function VideoDemo() {
+  return (
+    <section id="work" className="mx-auto max-w-5xl px-4 py-16 text-center sm:px-6 sm:py-20">
+      <Reveal>
+        <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">See DevMatch In Action</h2>
+        <p className="mx-auto mt-3 max-w-lg text-muted-foreground">A 90-second walkthrough of skill-diffs, live ranking, and the agent mesh.</p>
+      </Reveal>
+      <Reveal delay={100}>
+        <div className="glass-panel relative mt-8 aspect-video overflow-hidden rounded-2xl">
+          <div className="absolute inset-0 bg-gradient-to-br from-[#5C0A0A]/40 to-black/60" />
+          <button className="glow-crimson absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[color:var(--primary)] text-[color:var(--primary-foreground)]">
+            <Play className="h-6 w-6 fill-current" />
+          </button>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+function TestimonialsSection() {
+  const [active, setActive] = useState(0);
+  const t = TESTIMONIALS[active];
+  const go = (dir: 1 | -1) => setActive((v) => (v + dir + TESTIMONIALS.length) % TESTIMONIALS.length);
+
+  return (
+    <section className="bg-navy">
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-20">
+        <Reveal>
+          <h2 className="text-3xl font-bold tracking-tight text-navy-foreground sm:text-4xl">What Clients Are Saying</h2>
+        </Reveal>
+
+        <Reveal delay={80} className="relative mt-12">
+          <Quote className="mx-auto h-10 w-10 text-[color:var(--accent)] opacity-70" />
+          <p key={active} className="animate-pop-in mx-auto mt-6 max-w-xl text-xl font-medium leading-relaxed text-navy-foreground sm:text-2xl">
+            "{t.quote}"
+          </p>
+          <div className="mt-6 flex items-center justify-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color:var(--accent)]/15 text-sm font-bold text-[color:var(--accent)]">
+              {t.name.split(" ").map((p) => p[0]).join("")}
+            </span>
+            <div className="text-left">
+              <div className="text-sm font-semibold text-navy-foreground">{t.name}</div>
+              <div className="text-xs text-navy-muted">{t.role}</div>
+            </div>
+          </div>
+
+          <div className="mt-8 flex items-center justify-center gap-4">
+            <button onClick={() => go(-1)} aria-label="Previous testimonial" className="glass-panel flex h-9 w-9 items-center justify-center rounded-full text-navy-foreground transition-shadow hover:shadow-[0_0_20px_rgba(255,43,43,0.3)]">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <div className="flex gap-2">
+              {TESTIMONIALS.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => setActive(i)}
+                  aria-label={`Show testimonial ${i + 1}`}
+                  className={`h-1.5 rounded-full transition-all ${active === i ? "w-6 bg-[color:var(--accent)]" : "w-1.5 bg-navy-border"}`}
+                />
+              ))}
+            </div>
+            <button onClick={() => go(1)} aria-label="Next testimonial" className="glass-panel flex h-9 w-9 items-center justify-center rounded-full text-navy-foreground transition-shadow hover:shadow-[0_0_20px_rgba(255,43,43,0.3)]">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function GetInTouch() {
+  return (
+    <section className="bg-navy">
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-20">
+        <Reveal>
+          <h2 className="text-4xl font-black uppercase tracking-tight sm:text-5xl">
+            <span className="bg-gradient-to-r from-[#FF3B3B] to-[color:var(--accent)] bg-clip-text text-transparent">
+              Get In Touch
+            </span>
+          </h2>
+          <p className="mx-auto mt-3 max-w-md text-navy-muted">Have a question about pricing, roles, or the agent mesh? Send it over.</p>
+        </Reveal>
+        <Reveal delay={100}>
+          <div className="glass-panel mt-8 grid gap-3 rounded-2xl p-6 text-left sm:grid-cols-2">
+            <input placeholder="Your name" className="rounded-lg border border-navy-border bg-black/30 px-4 py-3 text-sm text-navy-foreground placeholder:text-navy-muted focus:outline-none" />
+            <input placeholder="Email address" className="rounded-lg border border-navy-border bg-black/30 px-4 py-3 text-sm text-navy-foreground placeholder:text-navy-muted focus:outline-none" />
+            <textarea placeholder="Message" rows={3} className="rounded-lg border border-navy-border bg-black/30 px-4 py-3 text-sm text-navy-foreground placeholder:text-navy-muted focus:outline-none sm:col-span-2" />
+            <button className="glow-crimson inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-b from-[#FF3B3B] to-[color:var(--primary)] px-5 py-3 text-sm font-semibold text-[color:var(--primary-foreground)] sm:col-span-2">
+              <Mail className="h-4 w-4" /> Send Message
+            </button>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function ClosingCTA() {
+  return (
+    <section id="pricing" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <Reveal>
+        <div className="glass-panel relative overflow-hidden rounded-2xl px-6 py-14 text-center">
+          <div className="pointer-events-none absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--accent)]/10 blur-[90px] animate-glow-pulse" />
+          <h2 className="relative text-2xl font-bold text-foreground sm:text-3xl">Ready to Transform Your Hiring?</h2>
+          <p className="relative mx-auto mt-3 max-w-md text-muted-foreground">
+            Join hundreds of companies matching with developers who actually fit. Start free.
+          </p>
+          <div className="relative mt-7 flex flex-wrap justify-center gap-3">
+            <Link to="/auth" search={{ mode: "signup", role: "company" as const }} className="glow-crimson inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#FF3B3B] to-[color:var(--primary)] px-6 py-3 text-sm font-semibold text-[color:var(--primary-foreground)] transition-all hover:-translate-y-0.5">
+              Get Started <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link to="/auth" search={{ mode: "signin", role: "company" as const }} className="inline-flex items-center gap-2 rounded-lg border border-navy-border px-6 py-3 text-sm font-semibold text-foreground transition-all hover:bg-white/[0.06]">
+              Contact Sales
+            </Link>
+          </div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+function Footer() {
+  return (
+    <footer id="agents" className="border-t border-navy-border bg-navy">
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <div className="flex items-center gap-2 text-lg font-bold text-navy-foreground">
+              <span className="flex h-8 w-8 items-center justify-center text-[color:var(--primary)]">
+                <Logo className="h-8 w-8" />
+              </span>
+              DevMatch
+            </div>
+            <p className="mt-3 max-w-xs text-sm text-navy-muted">The purpose of DevMatch is to provide structured, explainable hiring information.</p>
+            <div className="mt-4 flex gap-3 text-navy-muted">
+              <Github className="h-4 w-4" />
+              <Linkedin className="h-4 w-4" />
+              <Twitter className="h-4 w-4" />
+            </div>
+          </div>
+          {FOOTER_COLS.map((col) => (
+            <div key={col.title}>
+              <div className="text-sm font-semibold text-navy-foreground">{col.title}</div>
+              <ul className="mt-3 space-y-2 text-sm text-navy-muted">
+                {col.links.map((l) => (
+                  <li key={l}><a href="#" className="hover:text-navy-foreground">{l}</a></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-navy-border pt-6 text-xs text-navy-muted sm:flex-row">
           <span>© {new Date().getFullYear()} DevMatch</span>
           <span>build 0.1.0-alpha</span>
         </div>
-      </footer>
-    </div>
-  );
-}
-
-function Pill({ icon, label, className = "", style }: { icon: React.ReactNode; label: string; className?: string; style?: React.CSSProperties }) {
-  return (
-    <div
-      style={style}
-      className={`absolute flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium shadow-sm transition-shadow hover:shadow-md ${className}`}
-    >
-      <span className="text-[color:var(--accent)]">{icon}</span>
-      {label}
-    </div>
-  );
-}
-
-function ValueRow({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl border border-navy-border bg-navy-card p-3.5 transition-all hover:-translate-y-0.5 hover:border-[color:var(--accent)]/40">
-      <span className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-[color:var(--accent)]/15 text-[color:var(--accent)]">
-        {icon}
-      </span>
-      <div>
-        <div className="text-sm font-semibold text-navy-foreground">{title}</div>
-        <div className="text-xs text-navy-muted">{desc}</div>
       </div>
+    </footer>
+  );
+}
+
+function Landing() {
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <Header />
+      <Hero />
+      <StatBand />
+      <TrustBar />
+      <IconStrip />
+      <NumberedFeatures />
+      <PillarCards />
+      <DashboardBenefits />
+      <QuickFactsBar />
+      <PainPoint />
+      <DifferentiatorCards />
+      <ProductCards />
+      <VideoDemo />
+      <TestimonialsSection />
+      <GetInTouch />
+      <ClosingCTA />
+      <Footer />
     </div>
   );
 }

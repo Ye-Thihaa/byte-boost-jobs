@@ -36,44 +36,58 @@
   --color-navy-card: var(--navy-card);
   --color-navy-border: var(--navy-border);
   --color-navy-muted: var(--navy-muted);
+  --color-glass: var(--glass-surface);
+  --color-burgundy: var(--burgundy);
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
-  --radius: 10px;
-  /* BizTech-style light theme: Teal / Navy */
-  --background: oklch(1.00 0.000 0);              /* white */
-  --foreground: oklch(0.19 0.008 248.2);           /* near-black */
-  --card: oklch(0.97 0.003 264.5);                 /* light gray card */
-  --card-foreground: oklch(0.19 0.008 248.2);
-  --popover: oklch(1.00 0.000 0);
-  --popover-foreground: oklch(0.19 0.008 248.2);
-  --primary: oklch(0.62 0.109 182.8);              /* Teal Deep — buttons */
-  --primary-foreground: oklch(0.99 0.002 250);
-  --secondary: oklch(0.94 0.005 264);
-  --secondary-foreground: oklch(0.19 0.008 248.2);
-  --muted: oklch(0.96 0.004 264);
-  --muted-foreground: oklch(0.48 0.01 250);
-  --accent: oklch(0.78 0.133 181.9);               /* Teal Accent — icons/headings */
-  --accent-foreground: oklch(0.15 0.02 182);
-  --destructive: oklch(0.58 0.22 25);
-  --destructive-foreground: oklch(0.99 0.005 240);
-  --border: oklch(0.90 0.004 264);
-  --input: oklch(0.93 0.004 264);
-  --ring: oklch(0.78 0.133 181.9);
-  --success: oklch(0.60 0.15 145);
-  --success-foreground: oklch(0.99 0.005 145);
-  --link: oklch(0.62 0.109 182.8);                 /* Teal Deep — readable on white */
-  --warning: oklch(0.70 0.15 55);
-  --warning-foreground: oklch(0.15 0.02 55);
+  --radius: 14px;
 
-  /* dark alternating sections */
-  --navy: oklch(0.18 0.031 263.4);
-  --navy-foreground: oklch(0.96 0.01 250);
-  --navy-card: oklch(0.22 0.035 264.5);
-  --navy-border: oklch(0.30 0.03 264);
-  --navy-muted: oklch(0.65 0.02 255);
+  /* ── Dark Cyberpunk Luxury: Black / Crimson ── */
+  --background: #050505;          /* Absolute Black */
+  --foreground: #F8F8F8;          /* Soft White */
+  --card: #111111;                /* Dark Graphite */
+  --card-foreground: #F8F8F8;
+  --popover: #0B0B0B;
+  --popover-foreground: #F8F8F8;
+
+  --primary: #FF2B2B;             /* Neon Crimson */
+  --primary-foreground: #FAFAFA;
+
+  --secondary: #151515;
+  --secondary-foreground: #F8F8F8;
+
+  --muted: #0D0D0D;
+  --muted-foreground: #A8A8A8;    /* Cool Gray */
+
+  --accent: #FF4A4A;              /* Bright Red / glow */
+  --accent-foreground: #050505;
+
+  --destructive: #E53935;
+  --destructive-foreground: #FAFAFA;
+
+  --border: rgba(255, 255, 255, 0.08);   /* Frosted White */
+  --input: rgba(255, 255, 255, 0.06);
+  --ring: #FF2B2B;
+
+  --success: #3fbf7f;
+  --success-foreground: #04140c;
+  --link: #FF6B6B;
+  --warning: #e0a239;
+  --warning-foreground: #1a1206;
+
+  /* alternating "section" surface — now a deeper matte black, not literal navy */
+  --navy: #090909;                /* Charcoal Black */
+  --navy-foreground: #F8F8F8;
+  --navy-card: #111111;           /* Dark Graphite */
+  --navy-border: rgba(255, 255, 255, 0.08);
+  --navy-muted: #A8A8A8;
+
+  --glass-surface: rgba(255, 255, 255, 0.04);
+  --burgundy: #5C0A0A;            /* Deep Burgundy — shadow tint */
+  --scarlet: #E53935;             /* Secondary accent */
 }
 
 @layer base {
@@ -85,6 +99,13 @@
   body { font-family: var(--font-sans); font-feature-settings: "ss01","cv11"; overflow-x: hidden; }
   code, kbd, pre, .font-mono { font-family: var(--font-mono); }
   ::selection { background: color-mix(in oklch, var(--accent) 35%, transparent); }
+
+  /* visible keyboard focus, kept consistent across the crimson theme */
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
 }
 
 @utility skill-add {
@@ -96,6 +117,52 @@
   font-family: var(--font-mono);
   text-decoration: line-through;
   text-decoration-color: color-mix(in oklch, var(--muted-foreground) 60%, transparent);
+}
+
+/* ── Glassmorphism surface ── */
+@utility glass-panel {
+  background: var(--glass-surface);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    0 8px 32px rgba(0,0,0,0.5);
+}
+
+/* gradient-lit edge, used on cards/panels that want a glowing border rather than a flat one */
+@utility glow-edge {
+  position: relative;
+  border: 1px solid var(--border);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(255,43,43,0.5), rgba(255,255,255,0.04) 40%, rgba(255,43,43,0.15));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  &:hover::before {
+    opacity: 1;
+  }
+}
+
+/* soft red bloom, for buttons/cards/ambient blobs */
+@utility glow-crimson {
+  box-shadow: 0 0 0 rgba(255,43,43,0), 0 8px 30px -6px rgba(255,43,43,0.35);
+  transition: box-shadow 0.35s ease, transform 0.35s ease;
+
+  &:hover {
+    box-shadow: 0 0 45px rgba(255,74,74,0.55), 0 10px 40px -4px rgba(255,43,43,0.5);
+  }
 }
 
 /* ── Ambient / entrance animation utilities ── */
@@ -113,7 +180,7 @@
 }
 @keyframes glow-pulse {
   0%, 100% { opacity: 0.35; transform: scale(1); }
-  50% { opacity: 0.6; transform: scale(1.08); }
+  50% { opacity: 0.65; transform: scale(1.08); }
 }
 @keyframes draw-line {
   from { stroke-dashoffset: 40; }
