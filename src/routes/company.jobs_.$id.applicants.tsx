@@ -1,19 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useRequireRole } from "@/components/app-shell";
 import { SkillDiff } from "@/components/skill-diff";
 import { toast } from "sonner";
-import { ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Sparkles, CalendarClock } from "lucide-react";
 
 export const Route = createFileRoute("/company/jobs_/$id/applicants")({ component: Page });
 
 const STATUSES = ["applied", "viewed", "shortlisted", "rejected"] as const;
+const SCHEDULE_WEBHOOK = "https://apocalyps333.app.n8n.cloud/webhook/schedule-interviews";
 
 function Page() {
   const { ready } = useRequireRole("company");
   const { id } = Route.useParams();
   const qc = useQueryClient();
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [scheduling, setScheduling] = useState(false);
 
   const { data: job } = useQuery({
     queryKey: ["job", id], enabled: ready,
@@ -68,28 +72,75 @@ function Page() {
   });
 
   const { data: insights } = useQuery({
-  queryKey: ["ai-insights", id],
-  enabled: ready,
-  queryFn: async () => {
-    const { data, error } = await supabase
-      .from("ai_match_insights" as any)
-      .select("*")
-      .eq("job_id", id)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    const seen = new Set<string>();
-    return ((data as any[]) ?? []).filter((i) => {
-      if (seen.has(i.seeker_id)) return false;
-      seen.add(i.seeker_id);
-      return true;
-    });
-  },
-});
+    queryKey: ["ai-insights", id],
+    enabled: ready,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("ai_match_insights" as any)
+        .select("*")
+        .eq("job_id", id)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      const seen = new Set<string>();
+      return ((data as any[]) ?? []).filter((i) => {
+        if (seen.has(i.seeker_id)) return false;
+        seen.add(i.seeker_id);
+        return true;
+      });
+    },
+  });
 
   const setStatus = async (appId: string, status: string) => {
     const { error } = await supabase.from("applications").update({ status: status as typeof STATUSES[number] }).eq("id", appId);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["applicants", id] });
+  };
+
+  const toggleSelected = (appId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(appId)) next.delete(appId);
+      else next.add(appId);
+      return next;
+    });
+  };
+
+  // No date picker here anymore — the scheduling agent fetches this job's
+  // interview_dates[] itself and round-robin fills each date in order before
+  // moving to the next, so we just hand it the job + selected candidates.
+  const handleScheduleInterviews = async () => {
+    if (selectedIds.size === 0) return;
+    setScheduling(true);
+    try {
+      const res = await fetch(SCHEDULE_WEBHOOK, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          job_id: id,
+          application_ids: Array.from(selectedIds),
+          start_hour: 9,
+          end_hour: 17,
+          slot_duration_minutes: 30,
+        }),
+      });
+      const result = await res.json();
+      if (result.success) {
+        const scheduledCount = result.scheduled?.length ?? 0;
+        const skippedCount = result.skipped?.length ?? 0;
+        toast.success(
+          `Scheduled ${scheduledCount} interview${scheduledCount === 1 ? "" : "s"}` +
+          (skippedCount ? ` — ${skippedCount} could not be scheduled (no available slot).` : "")
+        );
+        setSelectedIds(new Set());
+      } else {
+        toast.error(result.error ?? "Scheduling failed");
+      }
+    } catch (err) {
+      toast.error("Failed to reach scheduling agent");
+      console.error(err);
+    } finally {
+      setScheduling(false);
+    }
   };
 
   if (!ready) return null;
@@ -100,7 +151,19 @@ function Page() {
       <Link to="/company/jobs" className="mb-3 inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-3 w-3" /> back
       </Link>
-      <h1 className="mb-1 font-mono text-lg font-semibold">~/applicants <span className="text-muted-foreground">// {job?.title}</span></h1>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-mono text-lg font-semibold">~/applicants <span className="text-muted-foreground">// {job?.title}</span></h1>
+        {selectedIds.size > 0 && (
+          <button
+            onClick={handleScheduleInterviews}
+            disabled={scheduling}
+            className="inline-flex items-center gap-1.5 rounded-sm border border-[color:var(--link)] bg-[color:var(--link)]/10 px-3 py-1.5 font-mono text-xs text-[color:var(--link)] hover:bg-[color:var(--link)]/20 disabled:opacity-50"
+          >
+            <CalendarClock className="h-3.5 w-3.5" />
+            {scheduling ? "scheduling..." : `schedule interviews (${selectedIds.size})`}
+          </button>
+        )}
+      </div>
       <p className="mb-6 font-mono text-xs text-muted-foreground">required: {required.join(", ") || "—"}</p>
 
       <div className="grid gap-3">
@@ -115,10 +178,19 @@ function Page() {
           const hasVerification = comparison.length > 0 || reviews.length > 0;
 
           const insight = (insights ?? []).find((i: any) => i.seeker_id === a.seeker_id);
+          const isSelected = selectedIds.has(a.id);
 
           return (
-            <div key={a.id} className="rounded-md border border-border bg-card p-4">
-              <div className="grid gap-4 md:grid-cols-[1fr_260px]">
+            <div key={a.id} className={`rounded-md border p-4 transition-colors ${isSelected ? "border-[color:var(--link)] bg-[color:var(--link)]/5" : "border-border bg-card"}`}>
+              <div className="grid gap-4 md:grid-cols-[24px_1fr_260px]">
+                <div className="flex items-start pt-1">
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => toggleSelected(a.id)}
+                    className="h-4 w-4 cursor-pointer accent-[color:var(--link)]"
+                  />
+                </div>
                 <div>
                   <div className="font-mono text-sm font-semibold">{cv?.full_name ?? "(no cv)"}</div>
                   <div className="mt-0.5 font-mono text-xs text-muted-foreground">
