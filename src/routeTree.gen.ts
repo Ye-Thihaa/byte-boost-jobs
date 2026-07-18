@@ -13,6 +13,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SeekerProfileRouteImport } from './routes/seeker.profile'
 import { Route as SeekerMatchRouteImport } from './routes/seeker.match'
+import { Route as SeekerFeedRouteImport } from './routes/seeker.feed'
 import { Route as SeekerApplicationsRouteImport } from './routes/seeker.applications'
 import { Route as CompanyProfileRouteImport } from './routes/company.profile'
 import { Route as CompanyPostJobRouteImport } from './routes/company.post-job'
@@ -38,6 +39,11 @@ const SeekerProfileRoute = SeekerProfileRouteImport.update({
 const SeekerMatchRoute = SeekerMatchRouteImport.update({
   id: '/seeker/match',
   path: '/seeker/match',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SeekerFeedRoute = SeekerFeedRouteImport.update({
+  id: '/seeker/feed',
+  path: '/seeker/feed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SeekerApplicationsRoute = SeekerApplicationsRouteImport.update({
@@ -79,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/company/post-job': typeof CompanyPostJobRoute
   '/company/profile': typeof CompanyProfileRoute
   '/seeker/applications': typeof SeekerApplicationsRoute
+  '/seeker/feed': typeof SeekerFeedRoute
   '/seeker/match': typeof SeekerMatchRoute
   '/seeker/profile': typeof SeekerProfileRoute
   '/company/jobs/$id/applicants': typeof CompanyJobsIdApplicantsRoute
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/company/post-job': typeof CompanyPostJobRoute
   '/company/profile': typeof CompanyProfileRoute
   '/seeker/applications': typeof SeekerApplicationsRoute
+  '/seeker/feed': typeof SeekerFeedRoute
   '/seeker/match': typeof SeekerMatchRoute
   '/seeker/profile': typeof SeekerProfileRoute
   '/company/jobs/$id/applicants': typeof CompanyJobsIdApplicantsRoute
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/company/post-job': typeof CompanyPostJobRoute
   '/company/profile': typeof CompanyProfileRoute
   '/seeker/applications': typeof SeekerApplicationsRoute
+  '/seeker/feed': typeof SeekerFeedRoute
   '/seeker/match': typeof SeekerMatchRoute
   '/seeker/profile': typeof SeekerProfileRoute
   '/company/jobs_/$id/applicants': typeof CompanyJobsIdApplicantsRoute
@@ -118,6 +127,7 @@ export interface FileRouteTypes {
     | '/company/post-job'
     | '/company/profile'
     | '/seeker/applications'
+    | '/seeker/feed'
     | '/seeker/match'
     | '/seeker/profile'
     | '/company/jobs/$id/applicants'
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
     | '/company/post-job'
     | '/company/profile'
     | '/seeker/applications'
+    | '/seeker/feed'
     | '/seeker/match'
     | '/seeker/profile'
     | '/company/jobs/$id/applicants'
@@ -142,6 +153,7 @@ export interface FileRouteTypes {
     | '/company/post-job'
     | '/company/profile'
     | '/seeker/applications'
+    | '/seeker/feed'
     | '/seeker/match'
     | '/seeker/profile'
     | '/company/jobs_/$id/applicants'
@@ -155,6 +167,7 @@ export interface RootRouteChildren {
   CompanyPostJobRoute: typeof CompanyPostJobRoute
   CompanyProfileRoute: typeof CompanyProfileRoute
   SeekerApplicationsRoute: typeof SeekerApplicationsRoute
+  SeekerFeedRoute: typeof SeekerFeedRoute
   SeekerMatchRoute: typeof SeekerMatchRoute
   SeekerProfileRoute: typeof SeekerProfileRoute
   CompanyJobsIdApplicantsRoute: typeof CompanyJobsIdApplicantsRoute
@@ -188,6 +201,13 @@ declare module '@tanstack/react-router' {
       path: '/seeker/match'
       fullPath: '/seeker/match'
       preLoaderRoute: typeof SeekerMatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/seeker/feed': {
+      id: '/seeker/feed'
+      path: '/seeker/feed'
+      fullPath: '/seeker/feed'
+      preLoaderRoute: typeof SeekerFeedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/seeker/applications': {
@@ -243,6 +263,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompanyPostJobRoute: CompanyPostJobRoute,
   CompanyProfileRoute: CompanyProfileRoute,
   SeekerApplicationsRoute: SeekerApplicationsRoute,
+  SeekerFeedRoute: SeekerFeedRoute,
   SeekerMatchRoute: SeekerMatchRoute,
   SeekerProfileRoute: SeekerProfileRoute,
   CompanyJobsIdApplicantsRoute: CompanyJobsIdApplicantsRoute,

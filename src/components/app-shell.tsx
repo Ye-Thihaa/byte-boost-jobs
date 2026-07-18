@@ -121,6 +121,7 @@ export function AppShell({ children, role }: { children: ReactNode; role: AppRol
   <>
     <NavLink to="/seeker/profile">Profile</NavLink>
     <NavLink to="/seeker/match">Match</NavLink>
+     <NavLink to="/seeker/feed">Feed</NavLink>
     <NavLink to="/seeker/applications">
       Applications
       {unseenNudgeCount ? (

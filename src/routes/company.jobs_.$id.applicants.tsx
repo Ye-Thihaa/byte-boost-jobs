@@ -11,17 +11,24 @@ import {
   ShieldQuestion,
   Sparkles,
   CalendarClock,
+  CalendarCheck,
   Github,
   Globe,
   Linkedin,
   ChevronDown,
   Check,
+  Wand2,
 } from "lucide-react";
 
 export const Route = createFileRoute("/company/jobs_/$id/applicants")({ component: Page });
 
-const STATUSES = ["applied", "viewed", "shortlisted", "rejected"] as const;
+const STATUSES = ["applied", "interview_scheduled", "rejected"] as const;
 const SCHEDULE_WEBHOOK = "https://apocalyps333.app.n8n.cloud/webhook/schedule-interviews";
+// Auto-triage: n8n receives the job_id, evaluates every "applied" candidate
+// itself via the AI Agent node, and sends the "sorry, not this time" /
+// "you're suitable, sit tight for an interview" emails — same pattern as the
+// scheduling webhook.
+const TRIAGE_WEBHOOK = "https://apoc4lyps3.app.n8n.cloud/webhook/job-triage-a7f3c91e";
 
 function useInView<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -59,12 +66,29 @@ function Reveal({ children, delay = 0 }: { children: React.ReactNode; delay?: nu
   );
 }
 
+// Webhook responses aren't always JSON (n8n can time out, error before the
+// "Respond to Webhook" node, or return an empty body) — res.json() throws a
+// cryptic "Unexpected end of JSON input" in that case. Read as text first so
+// we can surface a real error message instead of crashing.
+async function safeJson(res: Response): Promise<{ success?: boolean; error?: string; [key: string]: any }> {
+  const raw = await res.text();
+  if (!raw) {
+    return { success: false, error: `Empty response from server (status ${res.status})` };
+  }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return { success: false, error: `Unexpected response from server (status ${res.status})` };
+  }
+}
+
 function Page() {
   const { ready } = useRequireRole("company");
   const { id } = Route.useParams();
   const qc = useQueryClient();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [scheduling, setScheduling] = useState(false);
+  const [triaging, setTriaging] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
   const { data: job } = useQuery({
@@ -119,22 +143,18 @@ function Page() {
     },
   });
 
-  const { data: insights } = useQuery({
-    queryKey: ["ai-insights", id],
-    enabled: ready,
+  // Confirmed interview details (date/time + meet link), so the card shows
+  // real proof of scheduling instead of just a status label.
+  const { data: interviewProposals } = useQuery({
+    queryKey: ["interview-proposals", id],
+    enabled: ready && (apps ?? []).length > 0,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("ai_match_insights" as any)
+        .from("interview_proposals" as any)
         .select("*")
-        .eq("job_id", id)
-        .order("created_at", { ascending: false });
+        .in("application_id", (apps ?? []).map((a) => a.id));
       if (error) throw error;
-      const seen = new Set<string>();
-      return ((data as any[]) ?? []).filter((i) => {
-        if (seen.has(i.seeker_id)) return false;
-        seen.add(i.seeker_id);
-        return true;
-      });
+      return (data as any[]) ?? [];
     },
   });
 
@@ -166,29 +186,46 @@ function Page() {
   // interview_dates[] itself and round-robin fills each date in order before
   // moving to the next, so we just hand it the job + selected candidates.
   const handleScheduleInterviews = async () => {
-    if (selectedIds.size === 0) return;
-    setScheduling(true);
-    try {
-      const res = await fetch(SCHEDULE_WEBHOOK, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          job_id: id,
-          application_ids: Array.from(selectedIds),
-          start_hour: 9,
-          end_hour: 17,
-          slot_duration_minutes: 30,
-        }),
-      });
-      const result = await res.json();
+  if (selectedIds.size === 0) return;
+  setScheduling(true);
+  try {
+    const res = await fetch(SCHEDULE_WEBHOOK, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        job_id: id,
+        application_ids: Array.from(selectedIds),
+        start_hour: 9,
+        end_hour: 17,
+        slot_duration_minutes: 30,
+      }),
+    });
+      const result = await safeJson(res);
+
       if (result.success) {
-        const scheduledCount = result.scheduled?.length ?? 0;
-        const skippedCount = result.skipped?.length ?? 0;
+        const scheduled = result.scheduled ?? [];
+        const skipped = result.skipped ?? [];
+
+        // Reflect the outcome in applications.status so the dropdown/state
+        // actually changes instead of silently staying "applied".
+        if (scheduled.length > 0) {
+          const scheduledIds = scheduled.map((s: any) => s.application_id);
+          const { error: statusError } = await supabase
+            .from("applications")
+            .update({ status: "interview_scheduled" as any })
+            .in("id", scheduledIds);
+          if (statusError) console.error("Failed to update application status:", statusError);
+        }
+
         toast.success(
-          `Scheduled ${scheduledCount} interview${scheduledCount === 1 ? "" : "s"}` +
-          (skippedCount ? ` — ${skippedCount} could not be scheduled (no available slot).` : "")
+          `Scheduled ${scheduled.length} interview${scheduled.length === 1 ? "" : "s"}` +
+          (skipped.length ? ` — ${skipped.length} could not be scheduled (no available slot).` : "")
         );
         setSelectedIds(new Set());
+        // Refresh both the applicant list (new status) and the interview
+        // records (new scheduled entries) so the UI reflects what just happened.
+        qc.invalidateQueries({ queryKey: ["applicants", id] });
+        qc.invalidateQueries({ queryKey: ["interview-proposals", id] });
       } else {
         toast.error(result.error ?? "Scheduling failed");
       }
@@ -200,8 +237,48 @@ function Page() {
     }
   };
 
+  // Hands every still-"applied" candidate to n8n, which evaluates each one
+  // itself (AI Agent node decides SELECTED/DENIED) and emails the reject /
+  // "you're suitable, hang tight" message directly — no AI decision is
+  // persisted anywhere, n8n only flips rejected applications' status.
+  const handleRunTriage = async () => {
+    const candidates = (apps ?? []).filter((a) => a.status === "applied");
+
+    if (candidates.length === 0) {
+      toast.error("No applicants pending triage.");
+      return;
+    }
+
+    setTriaging(true);
+    try {
+      const res = await fetch(TRIAGE_WEBHOOK, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: id }),
+      });
+      const result = await safeJson(res);
+
+      if (result.success) {
+        toast.success(
+          `Triage complete — ${result.processed ?? candidates.length} applicant${
+            (result.processed ?? candidates.length) === 1 ? "" : "s"
+          } evaluated and notified.`
+        );
+        qc.invalidateQueries({ queryKey: ["applicants", id] });
+      } else {
+        toast.error(result.error ?? "Triage failed");
+      }
+    } catch (err) {
+      toast.error("Failed to reach triage agent");
+      console.error(err);
+    } finally {
+      setTriaging(false);
+    }
+  };
+
   if (!ready) return null;
   const required = job?.tech_stack ?? [];
+  const untriagedCount = (apps ?? []).filter((a) => a.status === "applied").length;
 
   return (
     <AppShell role="company">
@@ -212,11 +289,24 @@ function Page() {
         <ArrowLeft className="h-3 w-3" /> Back to jobs
       </Link>
 
-      <div className="mb-1">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
         <span className="glass-panel inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-[color:var(--accent)]">
           <Sparkles className="h-3 w-3" /> Applicants
         </span>
+
+        {untriagedCount > 0 && (
+          <button
+            onClick={handleRunTriage}
+            disabled={triaging}
+            className="glow-crimson inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#FF3B3B] to-[color:var(--primary)] px-4 py-1.5 text-xs font-semibold text-[color:var(--primary-foreground)] transition-all hover:-translate-y-0.5 active:scale-95 disabled:opacity-50"
+            title={`Let AI evaluate every pending applicant and send the emails — ${untriagedCount} pending`}
+          >
+            <Wand2 className="h-3.5 w-3.5" />
+            {triaging ? "Running triage…" : `Run AI Triage (${untriagedCount})`}
+          </button>
+        )}
       </div>
+
       <h1 className="mt-3 text-2xl font-bold tracking-tight text-navy-foreground sm:text-3xl">{job?.title ?? "…"}</h1>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {required.length ? (
@@ -243,9 +333,10 @@ function Page() {
           const reviews = (verification?.reviews ?? []).filter((r: any) => r.candidate_id === a.seeker_id);
           const hasVerification = comparison.length > 0 || reviews.length > 0;
 
-          const insight = (insights ?? []).find((i: any) => i.seeker_id === a.seeker_id);
+          const proposal = (interviewProposals ?? []).find((p: any) => p.application_id === a.id);
           const isSelected = selectedIds.has(a.id);
           const isExpanded = expandedIds.has(a.id);
+          const alreadyScheduled = a.status === "interview_scheduled";
           const initials = (cv?.full_name ?? "??").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
           return (
@@ -263,13 +354,29 @@ function Page() {
                   <div className="pointer-events-none absolute left-1/2 top-6 h-32 w-32 -translate-x-1/2 rounded-full bg-[color:var(--accent)]/25 blur-3xl" />
 
                   {/* status corner chip */}
-                  <select
-                    value={a.status}
-                    onChange={(e) => setStatus(a.id, e.target.value)}
-                    className="absolute right-3 top-3 z-10 rounded-full border border-white/15 bg-black/50 px-2 py-1 text-[10px] font-medium capitalize text-navy-foreground outline-none backdrop-blur-sm focus:border-[color:var(--accent)]/60"
-                  >
-                    {STATUSES.map((s) => <option key={s} value={s} className="bg-neutral-900">{s}</option>)}
-                  </select>
+                  <div className="absolute right-3 top-3 z-10">
+                    <select
+                      value={a.status}
+                      onChange={(e) => setStatus(a.id, e.target.value)}
+                      disabled={alreadyScheduled}
+                      className={`peer appearance-none rounded-full border px-2.5 py-1 pr-5 text-[10px] font-semibold capitalize outline-none backdrop-blur-sm transition-colors ${
+                        alreadyScheduled
+                          ? "cursor-not-allowed border-[color:var(--link)]/30 bg-[color:var(--link)]/10 text-[color:var(--link)] opacity-90"
+                          : a.status === "rejected"
+                          ? "border-destructive/30 bg-destructive/10 text-destructive focus:border-destructive/60"
+                          : "border-white/15 bg-black/50 text-navy-foreground focus:border-[color:var(--accent)]/60"
+                      }`}
+                    >
+                      {STATUSES.filter((s) => !(alreadyScheduled && s === "rejected")).map((s) => (
+                        <option key={s} value={s} className="bg-neutral-900 text-navy-foreground">{s.replace("_", " ")}</option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className={`pointer-events-none absolute right-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 transition-transform peer-focus:rotate-180 ${
+                        alreadyScheduled ? "text-[color:var(--link)]" : "text-navy-muted"
+                      }`}
+                    />
+                  </div>
 
                   {/* portrait */}
                   <div className="relative flex flex-col items-center pt-2 text-center">
@@ -288,17 +395,6 @@ function Page() {
                     </div>
 
                     <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-                      {insight && (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
-                            insight.match_status === "SELECTED"
-                              ? "bg-[color:var(--accent)]/15 text-[color:var(--accent)]"
-                              : "bg-white/10 text-navy-muted"
-                          }`}
-                        >
-                          <Sparkles className="h-2.5 w-2.5" /> {insight.match_status}
-                        </span>
-                      )}
                       {hasVerification ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-[color:var(--link)]/15 px-2 py-0.5 text-[9px] font-medium text-[color:var(--link)]">
                           <ShieldCheck className="h-2.5 w-2.5" /> {verified.length} verified
@@ -306,6 +402,11 @@ function Page() {
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-medium text-navy-muted">
                           <ShieldQuestion className="h-2.5 w-2.5" /> unverified
+                        </span>
+                      )}
+                      {proposal && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[color:var(--link)]/15 px-2 py-0.5 text-[9px] font-medium text-[color:var(--link)]">
+                          <CalendarCheck className="h-2.5 w-2.5" /> interview set
                         </span>
                       )}
                     </div>
@@ -329,6 +430,25 @@ function Page() {
                     </div>
                   </div>
 
+                  {/* confirmed interview details, shown right on the card, not hidden behind expand */}
+                  {proposal && (
+                    <div className="relative mt-3 rounded-xl border border-[color:var(--link)]/30 bg-[color:var(--link)]/5 p-2.5 text-center">
+                      <div className="flex items-center justify-center gap-1.5 text-[10px] font-semibold text-[color:var(--link)]">
+                        <CalendarCheck className="h-3 w-3" /> Interview scheduled
+                      </div>
+                      {proposal.confirmed_time && (
+                        <div className="mt-0.5 text-[10px] text-navy-foreground">
+                          {new Date(proposal.confirmed_time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                        </div>
+                      )}
+                      {proposal.meet_link && (
+                        <a href={proposal.meet_link} target="_blank" rel="noreferrer" className="mt-0.5 inline-block text-[10px] text-[color:var(--link)] underline">
+                          join meeting↗
+                        </a>
+                      )}
+                    </div>
+                  )}
+
                   {/* expand toggle */}
                   <button
                     onClick={() => toggleExpanded(a.id)}
@@ -343,13 +463,6 @@ function Page() {
                       <div className="rounded-xl border border-navy-border bg-black/25 p-3">
                         <SkillDiff candidate={cv?.tech_stack ?? []} required={required} />
                       </div>
-
-                      {insight && insight.match_status === "SELECTED" && insight.outreach_draft && (
-                        <details className="rounded-xl border border-navy-border bg-black/25 p-3">
-                          <summary className="cursor-pointer text-[11px] font-semibold text-[color:var(--link)]">Drafted outreach email</summary>
-                          <pre className="mt-2 whitespace-pre-wrap text-[11px] leading-relaxed text-navy-muted">{insight.outreach_draft}</pre>
-                        </details>
-                      )}
 
                       {hasVerification && (
                         <div className="rounded-xl border border-navy-border bg-black/25 p-3 text-[11px]">
@@ -377,14 +490,21 @@ function Page() {
 
                   {/* bottom glowing pill button — "Play Me" style */}
                   <button
-                    onClick={() => toggleSelected(a.id)}
+                    onClick={() => !alreadyScheduled && toggleSelected(a.id)}
+                    disabled={alreadyScheduled}
                     className={`glow-crimson relative mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold uppercase tracking-wide transition-all duration-200 active:scale-95 ${
-                      isSelected
+                      alreadyScheduled
+                        ? "cursor-not-allowed bg-white/5 text-navy-muted opacity-50"
+                        : isSelected
                         ? "bg-gradient-to-b from-[#FF9A6B] to-[color:var(--accent)] text-white"
                         : "bg-gradient-to-b from-[#FF3B3B] to-[color:var(--primary)] text-[color:var(--primary-foreground)] hover:-translate-y-0.5"
                     }`}
                   >
-                    {isSelected ? (
+                    {alreadyScheduled ? (
+                      <>
+                        <CalendarCheck className="h-3.5 w-3.5" /> Interview Scheduled
+                      </>
+                    ) : isSelected ? (
                       <>
                         <Check className="h-3.5 w-3.5" /> Selected
                       </>
