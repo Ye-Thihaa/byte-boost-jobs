@@ -18,16 +18,19 @@ import {
   ChevronDown,
   Check,
   Wand2,
+  Ban,
+  Star,
 } from "lucide-react";
 
 export const Route = createFileRoute("/company/jobs_/$id/applicants")({ component: Page });
 
-const STATUSES = ["applied", "interview_scheduled", "rejected"] as const;
+const STATUSES = ["applied", "shortlisted", "interview_scheduled", "rejected"] as const;
 const SCHEDULE_WEBHOOK = "https://apocalyps333.app.n8n.cloud/webhook/schedule-interviews";
 // Auto-triage: n8n receives the job_id, evaluates every "applied" candidate
 // itself via the AI Agent node, and sends the "sorry, not this time" /
 // "you're suitable, sit tight for an interview" emails — same pattern as the
-// scheduling webhook.
+// scheduling webhook. Selected candidates are marked "shortlisted" by the
+// workflow itself once the email sends.
 const TRIAGE_WEBHOOK = "https://apoc4lyps3.app.n8n.cloud/webhook/job-triage-a7f3c91e";
 
 function useInView<T extends HTMLElement>() {
@@ -108,7 +111,8 @@ function Page() {
       if (error) throw error;
       if (!raw?.length) return [];
       const ids = raw.map((a) => a.seeker_id);
-      const { data: cvs } = await supabase.from("cvs").select("*").in("user_id", ids);
+      const { data: cvs, error: cvsError } = await supabase.from("cvs").select("*").in("user_id", ids);
+      if (cvsError) console.error("Failed to fetch applicant CVs:", cvsError);
       const byUser = new Map((cvs ?? []).map((c) => [c.user_id, c]));
       return raw.map((a) => ({ ...a, cv: byUser.get(a.seeker_id) ?? null }));
     },
@@ -238,9 +242,10 @@ function Page() {
   };
 
   // Hands every still-"applied" candidate to n8n, which evaluates each one
-  // itself (AI Agent node decides SELECTED/DENIED) and emails the reject /
-  // "you're suitable, hang tight" message directly — no AI decision is
-  // persisted anywhere, n8n only flips rejected applications' status.
+  // itself (AI Agent node decides SELECTED/DENIED), emails the reject /
+  // "you're suitable, hang tight" message directly, and marks selected
+  // candidates "shortlisted" on its own — no AI decision is persisted here,
+  // n8n only flips statuses.
   const handleRunTriage = async () => {
     const candidates = (apps ?? []).filter((a) => a.status === "applied");
 
@@ -337,6 +342,9 @@ function Page() {
           const isSelected = selectedIds.has(a.id);
           const isExpanded = expandedIds.has(a.id);
           const alreadyScheduled = a.status === "interview_scheduled";
+          const isRejected = a.status === "rejected";
+          const isShortlisted = a.status === "shortlisted";
+          const isLocked = alreadyScheduled || isRejected;
           const initials = (cv?.full_name ?? "??").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
           return (
@@ -358,22 +366,26 @@ function Page() {
                     <select
                       value={a.status}
                       onChange={(e) => setStatus(a.id, e.target.value)}
-                      disabled={alreadyScheduled}
+                      disabled={isLocked}
                       className={`peer appearance-none rounded-full border px-2.5 py-1 pr-5 text-[10px] font-semibold capitalize outline-none backdrop-blur-sm transition-colors ${
-                        alreadyScheduled
-                          ? "cursor-not-allowed border-[color:var(--link)]/30 bg-[color:var(--link)]/10 text-[color:var(--link)] opacity-90"
-                          : a.status === "rejected"
-                          ? "border-destructive/30 bg-destructive/10 text-destructive focus:border-destructive/60"
+                        isLocked
+                          ? isRejected
+                            ? "cursor-not-allowed border-destructive/30 bg-destructive/10 text-destructive opacity-90"
+                            : "cursor-not-allowed border-[color:var(--link)]/30 bg-[color:var(--link)]/10 text-[color:var(--link)] opacity-90"
+                          : isShortlisted
+                          ? "border-[color:var(--accent)]/30 bg-[color:var(--accent)]/10 text-[color:var(--accent)] focus:border-[color:var(--accent)]/60"
                           : "border-white/15 bg-black/50 text-navy-foreground focus:border-[color:var(--accent)]/60"
                       }`}
                     >
-                      {STATUSES.filter((s) => !(alreadyScheduled && s === "rejected")).map((s) => (
+                      {STATUSES.filter((s) => !(isLocked && s !== a.status)).map((s) => (
                         <option key={s} value={s} className="bg-neutral-900 text-navy-foreground">{s.replace("_", " ")}</option>
                       ))}
                     </select>
                     <ChevronDown
                       className={`pointer-events-none absolute right-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 transition-transform peer-focus:rotate-180 ${
-                        alreadyScheduled ? "text-[color:var(--link)]" : "text-navy-muted"
+                        isLocked
+                          ? isRejected ? "text-destructive" : "text-[color:var(--link)]"
+                          : isShortlisted ? "text-[color:var(--accent)]" : "text-navy-muted"
                       }`}
                     />
                   </div>
@@ -402,6 +414,11 @@ function Page() {
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-medium text-navy-muted">
                           <ShieldQuestion className="h-2.5 w-2.5" /> unverified
+                        </span>
+                      )}
+                      {isShortlisted && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[color:var(--accent)]/15 px-2 py-0.5 text-[9px] font-medium text-[color:var(--accent)]">
+                          <Star className="h-2.5 w-2.5" /> shortlisted
                         </span>
                       )}
                       {proposal && (
@@ -490,10 +507,10 @@ function Page() {
 
                   {/* bottom glowing pill button — "Play Me" style */}
                   <button
-                    onClick={() => !alreadyScheduled && toggleSelected(a.id)}
-                    disabled={alreadyScheduled}
+                    onClick={() => !isLocked && toggleSelected(a.id)}
+                    disabled={isLocked}
                     className={`glow-crimson relative mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold uppercase tracking-wide transition-all duration-200 active:scale-95 ${
-                      alreadyScheduled
+                      isLocked
                         ? "cursor-not-allowed bg-white/5 text-navy-muted opacity-50"
                         : isSelected
                         ? "bg-gradient-to-b from-[#FF9A6B] to-[color:var(--accent)] text-white"
@@ -503,6 +520,10 @@ function Page() {
                     {alreadyScheduled ? (
                       <>
                         <CalendarCheck className="h-3.5 w-3.5" /> Interview Scheduled
+                      </>
+                    ) : isRejected ? (
+                      <>
+                        <Ban className="h-3.5 w-3.5" /> Rejected
                       </>
                     ) : isSelected ? (
                       <>
