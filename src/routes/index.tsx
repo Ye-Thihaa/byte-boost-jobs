@@ -701,24 +701,6 @@ function ProductCards() {
   );
 }
 
-function VideoDemo() {
-  return (
-    <section id="work" className="mx-auto max-w-5xl px-4 py-16 text-center sm:px-6 sm:py-20">
-      <Reveal>
-        <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">See DevMatch In Action</h2>
-        <p className="mx-auto mt-3 max-w-lg text-muted-foreground">A 90-second walkthrough of skill-diffs, live ranking, and the agent mesh.</p>
-      </Reveal>
-      <Reveal delay={100}>
-        <div className="glass-panel relative mt-8 aspect-video overflow-hidden rounded-2xl">
-          <div className="absolute inset-0 bg-gradient-to-br from-[#5C0A0A]/40 to-black/60" />
-          <button className="glow-crimson absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[color:var(--primary)] text-[color:var(--primary-foreground)]">
-            <Play className="h-6 w-6 fill-current" />
-          </button>
-        </div>
-      </Reveal>
-    </section>
-  );
-}
 
 function TestimonialsSection() {
   const [active, setActive] = useState(0);
@@ -876,7 +858,6 @@ function Landing() {
       <PainPoint />
       <DifferentiatorCards />
       <ProductCards />
-      <VideoDemo />
       <TestimonialsSection />
       <GetInTouch />
       <ClosingCTA />
