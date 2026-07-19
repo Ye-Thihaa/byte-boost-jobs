@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useRequireRole } from "@/components/app-shell";
 import { combinedMatchScore } from "@/lib/matching";
@@ -79,6 +79,7 @@ function JobCard({ job, cvTechStack, applied, onApply, applying }: {
 function Page() {
   const { ready } = useRequireRole("job_seeker");
   const [applyingId, setApplyingId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const { data: cv } = useQuery({
     queryKey: ["my-cv"], enabled: ready,
@@ -142,6 +143,12 @@ function Page() {
         else toast.error(error.message);
       } else {
         toast.success("Application submitted!");
+        // Without this, the feed's "Applied" button state and the
+        // /seeker/applications list both keep serving stale cached data
+        // until a full page reload. Refetch everything that depends on
+        // this seeker's application rows.
+        queryClient.invalidateQueries({ queryKey: ["my-applied-job-ids"] });
+        queryClient.invalidateQueries({ queryKey: ["applications-mine"] });
       }
     } finally {
       setApplyingId(null);
