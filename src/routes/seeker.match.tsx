@@ -4,9 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, useRequireRole } from "@/components/app-shell";
-import { SkillDiff } from "@/components/skill-diff";
 import { combinedMatchScore } from "@/lib/matching";
-import { ArrowRight, Check, Sparkles, GitCompare } from "lucide-react";
+import { ArrowRight, Check, Sparkles } from "lucide-react";
 
 export const Route = createFileRoute("/seeker/match")({ component: Page });
 
@@ -84,10 +83,17 @@ function Page() {
 
   if (!ready) return null;
 
+  // Candidate skills now live in skills_technical (generic profile schema) —
+  // the old tech_stack column on cvs was dropped once profession-specific
+  // profiles rolled out. job.tech_stack is untouched: job postings are still
+  // developer-shaped for now, so matching only makes sense against a
+  // candidate's technical skill list.
+  const candidateSkills = cv?.skills_technical ?? [];
+
   const ranked = (matches ?? [])
     .map((job: any) => ({
       ...job,
-      combined: combinedMatchScore(job.similarity, cv?.tech_stack ?? [], job.tech_stack ?? []),
+      combined: combinedMatchScore(job.similarity, candidateSkills, job.tech_stack ?? []),
     }))
     .sort((a: any, b: any) => b.combined - a.combined);
 
@@ -108,6 +114,13 @@ function Page() {
       {cv && !cv.embedding && (
         <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
           Your CV is still being processed. Check back in a moment.
+        </div>
+      )}
+
+      {cv && candidateSkills.length === 0 && (
+        <div className="mb-4 rounded-2xl border border-dashed border-border bg-card/40 p-4 text-sm text-muted-foreground">
+          Job matching here currently compares against technical skills, and your profile doesn't have any listed yet.
+          <Link to="/seeker/profile" className="ml-1 text-[color:var(--link)] underline">Add some to your profile</Link> for better matches.
         </div>
       )}
 
@@ -157,15 +170,6 @@ function Page() {
                     <ArrowRight className="h-4 w-4" />
                   )}
                 </button>
-              </div>
-
-              {/* skill diff folded into the same card, directly under the
-                  stats, instead of living in a separate bordered panel */}
-              <div className="border-t border-border p-3">
-                <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  <GitCompare className="h-3.5 w-3.5 text-[color:var(--accent)]" /> Skill diff
-                </div>
-                <SkillDiff candidate={cv?.tech_stack ?? []} required={job.tech_stack ?? []} />
               </div>
             </div>
           );

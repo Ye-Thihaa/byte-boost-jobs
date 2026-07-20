@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SeekerProfileRouteImport } from './routes/seeker.profile'
@@ -21,6 +22,11 @@ import { Route as CompanyJobsRouteImport } from './routes/company.jobs'
 import { Route as CompanyFindRouteImport } from './routes/company.find'
 import { Route as CompanyJobsIdApplicantsRouteImport } from './routes/company.jobs_.$id.applicants'
 
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
@@ -80,6 +86,7 @@ const CompanyJobsIdApplicantsRoute = CompanyJobsIdApplicantsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/company/find': typeof CompanyFindRoute
   '/company/jobs': typeof CompanyJobsRoute
   '/company/post-job': typeof CompanyPostJobRoute
@@ -93,6 +100,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/company/find': typeof CompanyFindRoute
   '/company/jobs': typeof CompanyJobsRoute
   '/company/post-job': typeof CompanyPostJobRoute
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/company/find': typeof CompanyFindRoute
   '/company/jobs': typeof CompanyJobsRoute
   '/company/post-job': typeof CompanyPostJobRoute
@@ -122,6 +131,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/reset-password'
     | '/company/find'
     | '/company/jobs'
     | '/company/post-job'
@@ -135,6 +145,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/reset-password'
     | '/company/find'
     | '/company/jobs'
     | '/company/post-job'
@@ -148,6 +159,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/auth'
+    | '/reset-password'
     | '/company/find'
     | '/company/jobs'
     | '/company/post-job'
@@ -162,6 +174,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   CompanyFindRoute: typeof CompanyFindRoute
   CompanyJobsRoute: typeof CompanyJobsRoute
   CompanyPostJobRoute: typeof CompanyPostJobRoute
@@ -175,6 +188,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -258,6 +278,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   CompanyFindRoute: CompanyFindRoute,
   CompanyJobsRoute: CompanyJobsRoute,
   CompanyPostJobRoute: CompanyPostJobRoute,
