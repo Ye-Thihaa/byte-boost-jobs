@@ -3,7 +3,18 @@ import { useState, type FormEvent } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Mail, Lock, Laptop, Building2, ArrowRight, ArrowLeft, CheckCircle2, Star } from "lucide-react";
+import {
+  Mail,
+  Lock,
+  Laptop,
+  Building2,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  Star,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 
 const searchSchema = z.object({
   mode: z.enum(["signin", "signup"]).catch("signin"),
@@ -57,7 +68,9 @@ const SIGNIN_HIGHLIGHTS = [
   { title: "Full pipeline visibility", desc: "Track every application from first match to signed offer." },
 ];
 
-function ContentPanel({ mode }: { mode: "signin" | "signup" }) {
+type Mode = "signin" | "signup" | "forgot";
+
+function ContentPanel({ mode }: { mode: Mode }) {
   const highlights = mode === "signup" ? SIGNUP_HIGHLIGHTS : SIGNIN_HIGHLIGHTS;
 
   return (
@@ -115,17 +128,92 @@ function ContentPanel({ mode }: { mode: "signin" | "signup" }) {
   );
 }
 
+// Small reusable password input with a show/hide toggle.
+function PasswordField({
+  label,
+  value,
+  onChange,
+  placeholder = "••••••••",
+  minLength,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  minLength?: number;
+}) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="mt-4">
+      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-navy-muted">{label}</label>
+      <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3.5 py-3 focus-within:border-[color:var(--accent)]/60">
+        <Lock className="h-4 w-4 flex-shrink-0 text-navy-muted" />
+        <input
+          type={visible ? "text" : "password"}
+          required
+          minLength={minLength}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full bg-transparent text-sm text-navy-foreground placeholder:text-navy-muted focus:outline-none"
+          placeholder={placeholder}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          className="flex-shrink-0 text-navy-muted transition-colors hover:text-navy-foreground"
+          tabIndex={-1}
+          aria-label={visible ? "Hide password" : "Show password"}
+        >
+          {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function AuthPage() {
   const search = useSearch({ from: "/auth" });
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"signin" | "signup">(search.mode);
+  const [mode, setMode] = useState<Mode>(search.mode);
   const [role, setRole] = useState<"job_seeker" | "company">(search.role);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const switchMode = (m: Mode) => {
+    setMode(m);
+    setPassword("");
+    setConfirmPassword("");
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+
+    if (mode === "forgot") {
+      setLoading(true);
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (error) throw error;
+        toast.success("password reset link sent — check your inbox");
+        switchMode("signin");
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "unknown error";
+        toast.error(msg);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (mode === "signup" && password !== confirmPassword) {
+      toast.error("passwords don't match");
+      return;
+    }
+
     setLoading(true);
     try {
       if (mode === "signup") {
@@ -171,16 +259,14 @@ function AuthPage() {
       `}</style>
 
       <div className="flex min-h-screen flex-col lg:flex-row">
-        {/* Left: content panel — hidden on small screens to keep the form front and center on mobile */}
         <div className="hidden lg:flex lg:w-1/2 xl:w-[45%]">
-          <ContentPanel mode={mode} />
+          <ContentPanel mode={mode === "forgot" ? "signin" : mode} />
         </div>
 
-        {/* Right: form panel */}
         <div className="relative flex flex-1 items-center justify-center border-t border-navy-border p-4 lg:border-l lg:border-t-0">
           <Link
             to="/"
-            className="absolute left-4 top-4 z-10 flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-sm font-medium text-navy-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl backdrop-saturate-150 transition-colors hover:bg-white/[0.15] sm:left-6 sm:top-6 lg:hidden"
+            className="absolute left-4 top-4 z-10 flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-sm font-medium text-navy-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl backdrop-saturate-150 hover:bg-white/[0.15] sm:left-6 sm:top-6 lg:hidden"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to home
@@ -198,53 +284,78 @@ function AuthPage() {
               onSubmit={submit}
               className="rounded-2xl border border-white/15 bg-white/10 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl backdrop-saturate-150 sm:p-8"
             >
-              <h1 className="text-center text-2xl font-bold text-navy-foreground">
-                {mode === "signup" ? "Create your account" : "Welcome back"}
-              </h1>
-              <p className="mt-1.5 text-center text-sm text-navy-muted">
-                {mode === "signup" ? "Free forever. Get matched on skill, not keywords." : "Sign in to keep your matches moving."}
-              </p>
-
-              <div className="mt-6 flex gap-1 rounded-full border border-white/10 bg-black/20 p-1">
-                {(["signin", "signup"] as const).map((m) => (
+              {mode === "forgot" ? (
+                <>
                   <button
-                    key={m}
                     type="button"
-                    onClick={() => setMode(m)}
-                    className={`flex-1 rounded-full py-2 text-sm font-semibold transition-colors ${
-                      mode === m ? "bg-white text-black" : "text-navy-muted hover:text-navy-foreground"
-                    }`}
+                    onClick={() => switchMode("signin")}
+                    className="mb-4 flex items-center gap-1 text-xs font-semibold text-navy-muted hover:text-navy-foreground"
                   >
-                    {m === "signin" ? "Sign In" : "Sign Up"}
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Back to sign in
                   </button>
-                ))}
-              </div>
+                  <h1 className="text-center text-2xl font-bold text-navy-foreground">Reset your password</h1>
+                  <p className="mt-1.5 text-center text-sm text-navy-muted">
+                    Enter your email and we'll send you a reset link.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h1 className="text-center text-2xl font-bold text-navy-foreground">
+                    {mode === "signup" ? "Create your account" : "Welcome back"}
+                  </h1>
+                  <p className="mt-1.5 text-center text-sm text-navy-muted">
+                    {mode === "signup"
+                      ? "Free forever. Get matched on skill, not keywords."
+                      : "Sign in to keep your matches moving."}
+                  </p>
 
-              {mode === "signup" && (
-                <div className="mt-5">
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-navy-muted">I am a</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["job_seeker", "company"] as const).map((r) => (
+                  <div className="mt-6 flex gap-1 rounded-full border border-white/10 bg-black/20 p-1">
+                    {(["signin", "signup"] as const).map((m) => (
                       <button
-                        key={r}
+                        key={m}
                         type="button"
-                        onClick={() => setRole(r)}
-                        className={`flex items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-sm font-semibold transition-colors ${
-                          role === r
-                            ? "border-transparent bg-gradient-to-b from-[#FF3B3B] to-[color:var(--primary)] text-white shadow-[0_0_20px_rgba(255,43,43,0.35)]"
-                            : "border-white/10 text-navy-muted hover:bg-white/[0.06] hover:text-navy-foreground"
+                        onClick={() => switchMode(m)}
+                        className={`flex-1 rounded-full py-2 text-sm font-semibold transition-colors ${
+                          mode === m ? "bg-white text-black" : "text-navy-muted hover:text-navy-foreground"
                         }`}
                       >
-                        {r === "job_seeker" ? <Laptop className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
-                        {r === "job_seeker" ? "Developer" : "Company"}
+                        {m === "signin" ? "Sign In" : "Sign Up"}
                       </button>
                     ))}
                   </div>
-                </div>
+
+                  {mode === "signup" && (
+                    <div className="mt-5">
+                      <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-navy-muted">
+                        I am a
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(["job_seeker", "company"] as const).map((r) => (
+                          <button
+                            key={r}
+                            type="button"
+                            onClick={() => setRole(r)}
+                            className={`flex items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-sm font-semibold transition-colors ${
+                              role === r
+                                ? "border-transparent bg-gradient-to-b from-[#FF3B3B] to-[color:var(--primary)] text-white shadow-[0_0_20px_rgba(255,43,43,0.35)]"
+                                : "border-white/10 text-navy-muted hover:bg-white/[0.06] hover:text-navy-foreground"
+                            }`}
+                          >
+                            {r === "job_seeker" ? <Laptop className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
+                            {r === "job_seeker" ? "Developer" : "Company"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
 
               <div className="mt-5">
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-navy-muted">Email</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-navy-muted">
+                  Email
+                </label>
                 <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3.5 py-3 focus-within:border-[color:var(--accent)]/60">
                   <Mail className="h-4 w-4 flex-shrink-0 text-navy-muted" />
                   <input
@@ -258,41 +369,60 @@ function AuthPage() {
                 </div>
               </div>
 
-              <div className="mt-4">
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-navy-muted">Password</label>
-                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3.5 py-3 focus-within:border-[color:var(--accent)]/60">
-                  <Lock className="h-4 w-4 flex-shrink-0 text-navy-muted" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-transparent text-sm text-navy-foreground placeholder:text-navy-muted focus:outline-none"
-                    placeholder="••••••••"
-                  />
-                </div>
-              </div>
+              {mode !== "forgot" && (
+                <>
+                  <PasswordField label="Password" value={password} onChange={setPassword} minLength={6} />
+
+                  {mode === "signup" && (
+                    <PasswordField
+                      label="Confirm Password"
+                      value={confirmPassword}
+                      onChange={setConfirmPassword}
+                      minLength={6}
+                    />
+                  )}
+
+                  {mode === "signin" && (
+                    <div className="mt-2 text-right">
+                      <button
+                        type="button"
+                        onClick={() => switchMode("forgot")}
+                        className="text-xs font-semibold text-[color:var(--accent)] hover:underline"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
 
               <button
                 type="submit"
                 disabled={loading}
                 className="glow-crimson mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#FF3B3B] to-[color:var(--primary)] py-3 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-50"
               >
-                {loading ? "Please wait…" : mode === "signup" ? "Create account" : "Log in"}
+                {loading
+                  ? "Please wait…"
+                  : mode === "forgot"
+                    ? "Send reset link"
+                    : mode === "signup"
+                      ? "Create account"
+                      : "Log in"}
                 {!loading && <ArrowRight className="h-4 w-4" />}
               </button>
 
-              <p className="mt-5 text-center text-xs text-navy-muted">
-                {mode === "signup" ? "Already have an account?" : "New to DevMatch?"}{" "}
-                <button
-                  type="button"
-                  onClick={() => setMode(mode === "signup" ? "signin" : "signup")}
-                  className="font-semibold text-[color:var(--accent)] hover:underline"
-                >
-                  {mode === "signup" ? "Sign in" : "Create one"}
-                </button>
-              </p>
+              {mode !== "forgot" && (
+                <p className="mt-5 text-center text-xs text-navy-muted">
+                  {mode === "signup" ? "Already have an account?" : "New to DevMatch?"}{" "}
+                  <button
+                    type="button"
+                    onClick={() => switchMode(mode === "signup" ? "signin" : "signup")}
+                    className="font-semibold text-[color:var(--accent)] hover:underline"
+                  >
+                    {mode === "signup" ? "Sign in" : "Create one"}
+                  </button>
+                </p>
+              )}
             </form>
           </div>
         </div>
